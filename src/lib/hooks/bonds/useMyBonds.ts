@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Address, formatUnits } from "viem";
 import { mainnet } from "viem/chains";
 import { useReadContract } from "wagmi";
@@ -83,24 +83,28 @@ export function useMyBonds(address?: Address): {
     query: { enabled: !!address && !!teller && tokenIds.length > 0, refetchInterval: 30_000 },
   });
 
-  const bonds = useMemo(() => {
+  const held = useMemo(() => {
     const raw = balances.data as readonly bigint[] | undefined;
     if (!raw || raw.length !== tokenIds.length) return [];
-    const nowSec = Date.now() / 1000;
-    return allExpiries.flatMap((expirySec, i): MyBond[] =>
-      raw[i] > 0n
-        ? [
-            {
-              tokenId: tokenIds[i],
-              expirySec,
-              amountOhm: Number(formatUnits(raw[i], OHM_DECIMALS)),
-              amountRaw: raw[i],
-              claimable: expirySec <= nowSec,
-            },
-          ]
-        : [],
+    return allExpiries.flatMap((expirySec, i) =>
+      raw[i] > 0n ? [{ tokenId: tokenIds[i], expirySec, amountRaw: raw[i] }] : [],
     );
   }, [balances.data, allExpiries, tokenIds]);
+
+  // Claimability depends on the clock, not just the data: re-check it every render,
+  // and tick so a page left open flips a bond to claimable when its date passes.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (held.length === 0) return;
+    const id = setInterval(() => setTick((n) => n + 1), 30_000);
+    return () => clearInterval(id);
+  }, [held.length]);
+  const nowSec = Date.now() / 1000;
+  const bonds: MyBond[] = held.map((b) => ({
+    ...b,
+    amountOhm: Number(formatUnits(b.amountRaw, OHM_DECIMALS)),
+    claimable: b.expirySec <= nowSec,
+  }));
 
   const addPending = useCallback(
     (expirySec: number) => addPendingBondExpiry(queryClient, address, expirySec),

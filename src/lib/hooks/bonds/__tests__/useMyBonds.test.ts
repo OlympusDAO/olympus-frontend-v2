@@ -10,6 +10,7 @@ const TELLER_V1 = "0x007f77b5c1d5ef3c3b3b6df5c1b5f6d6b7f3c1a2";
 const USER = "0x00000000000000000000000000000000000000a1";
 const day = (d: number) => Date.UTC(2026, 11, d) / 1000;
 
+const stableResults = vi.hoisted(() => new Map<string, bigint[]>());
 const state = vi.hoisted(() => ({
   purchases: [] as Record<string, string>[],
   balances: {} as Record<string, bigint>,
@@ -38,7 +39,15 @@ vi.mock("wagmi", () => ({
     if (cfg.functionName !== "balanceOfBatch" || cfg.query?.enabled === false || !cfg.args) {
       return { data: undefined, isLoading: false };
     }
-    return { data: cfg.args[1].map((id) => state.balances[String(id)] ?? 0n), isLoading: false };
+    // Like wagmi's structural sharing: same result, same reference.
+    const key = cfg.args[1].map(String).join(",");
+    const data = cfg.args[1].map((id) => state.balances[String(id)] ?? 0n);
+    const prev = stableResults.get(key);
+    if (prev && prev.length === data.length && prev.every((v, i) => v === data[i])) {
+      return { data: prev, isLoading: false };
+    }
+    stableResults.set(key, data);
+    return { data, isLoading: false };
   },
 }));
 
@@ -61,6 +70,7 @@ describe("useMyBonds", () => {
     vi.setSystemTime(Date.UTC(2026, 11, 10, 13, 50));
     state.purchases = [];
     state.balances = {};
+    stableResults.clear();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -87,6 +97,18 @@ describe("useMyBonds", () => {
     act(() => result.current.addPending(day(17)));
     await waitFor(() => expect(result.current.bonds).toHaveLength(1));
     expect(result.current.bonds[0].amountOhm).toBe(30);
+  });
+
+  it("turns a bond claimable once its date passes while the page is open", async () => {
+    state.purchases = [purchase("c", day(16))];
+    state.balances = { [String(bondTokenId(OHM, day(16)))]: 64_720_000_000n };
+    const { result, rerender } = renderHookWithProviders(() => useMyBonds(USER));
+    await waitFor(() => expect(result.current.bonds).toHaveLength(1));
+    expect(result.current.bonds[0].claimable).toBe(false);
+    vi.setSystemTime(Date.UTC(2026, 11, 16, 0, 5));
+    rerender();
+    expect(result.current.bonds[0].claimable).toBe(true);
+    expect(result.current.claimableOhm).toBeCloseTo(64.72, 9);
   });
 
   it("ignores purchases from other tellers", async () => {
