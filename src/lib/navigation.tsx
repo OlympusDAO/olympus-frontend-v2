@@ -1,4 +1,4 @@
-import { RiBook2Line, RiShieldCrossLine } from "@remixicon/react";
+import { RiBook2Line, RiFireLine, RiShieldCrossLine } from "@remixicon/react";
 import { LottieIcon } from "@/components/lottie-icon";
 import type { ComponentType, ReactNode } from "react";
 
@@ -102,6 +102,18 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Borrow", path: "/cds/borrow" },
       { label: "Metrics", path: "/cds/metrics" },
       // { label: "Activity", path: "/cds/activity" },
+    ],
+  },
+  {
+    id: "burner",
+    label: "Burner",
+    sidebarTitle: "Burner Loans",
+    isNew: true,
+    icon: <RiFireLine />,
+    path: "/burner",
+    items: [
+      { label: "Borrow", path: "/burner/borrow" },
+      { label: "Metrics", path: "/burner/metrics" },
     ],
   },
   {

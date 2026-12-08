@@ -53,6 +53,15 @@ export enum ContractName {
   PRICE = "PRICE",
   EMISSION_MANAGER = "EMISSION_MANAGER",
 
+  // Burner Loans
+  BURNER_LOANS_CORE = "BURNER_LOANS_CORE",
+  BURNER_LOANS_COLLATERAL = "BURNER_LOANS_COLLATERAL",
+  BURNER_LOANS_DEBT = "BURNER_LOANS_DEBT",
+  BURNER_LOANS_LENS = "BURNER_LOANS_LENS",
+  BURNER_LOANS_CONFIG = "BURNER_LOANS_CONFIG",
+  BURNER_LOANS_INVENTORY = "BURNER_LOANS_INVENTORY",
+  BURNER_LOANS_RISK = "BURNER_LOANS_RISK",
+
   // Governance
   GOVERNOR_BRAVO = "GOVERNOR_BRAVO",
 
@@ -185,6 +194,17 @@ export const CONTRACTS: ContractAddresses = {
     [sepolia.id]: "0x84785E392BfD02F97A9b84F85d86DEc11933ef81",
   },
 
+  // ── Burner Loans ─────────────────────────────────────
+  // Not deployed yet (olympus-v3 feat/burner-loans). For local fork testing, set
+  // VITE_CONTRACT_OVERRIDES in a dev build (see scripts/fork-testing.md).
+  [ContractName.BURNER_LOANS_CORE]: {},
+  [ContractName.BURNER_LOANS_COLLATERAL]: {},
+  [ContractName.BURNER_LOANS_DEBT]: {},
+  [ContractName.BURNER_LOANS_LENS]: {},
+  [ContractName.BURNER_LOANS_CONFIG]: {},
+  [ContractName.BURNER_LOANS_INVENTORY]: {},
+  [ContractName.BURNER_LOANS_RISK]: {},
+
   // ── Governance ───────────────────────────────────────
   [ContractName.GOVERNOR_BRAVO]: {
     [mainnet.id]: "0x0941233c964e7d7Efeb05D253176E5E634cEFfcD",
@@ -240,12 +260,42 @@ export const CONTRACTS: ContractAddresses = {
 };
 
 /**
+ * Dev-only mainnet address overrides for contracts deployed on a local fork, e.g.
+ * `VITE_CONTRACT_OVERRIDES='{"BURNER_LOANS_CORE":"0x…"}'`. Ignored in production builds.
+ */
+export function parseContractOverrides(
+  raw: string | undefined,
+): Partial<Record<ContractName, Address>> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return {};
+    const overrides: Partial<Record<ContractName, Address>> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (key in CONTRACTS && typeof value === "string" && /^0x[0-9a-fA-F]{40}$/.test(value)) {
+        overrides[key as ContractName] = value as Address;
+      }
+    }
+    return overrides;
+  } catch {
+    return {};
+  }
+}
+
+const DEV_MAINNET_OVERRIDES = import.meta.env.DEV
+  ? parseContractOverrides(import.meta.env.VITE_CONTRACT_OVERRIDES)
+  : {};
+
+/**
  * Look up a contract address on a specific chain.
  */
 export function getContractAddress(
   contractName: ContractName,
   chainId: number,
 ): Address | undefined {
+  if (chainId === mainnet.id && DEV_MAINNET_OVERRIDES[contractName]) {
+    return DEV_MAINNET_OVERRIDES[contractName];
+  }
   return CONTRACTS[contractName][chainId];
 }
 
