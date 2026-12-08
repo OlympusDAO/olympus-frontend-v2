@@ -46,10 +46,12 @@ export function BorrowForm({ calculations, loan }: BorrowFormProps) {
     ltvPercentage,
     projectedDebt,
     additionalBorrowingAvailable,
+    maxBorrowWithWallet,
     isBelowMinDebt,
     handleLtvChange,
     handleCollateralChange,
     handleDebtChange,
+    handleMaxBorrow,
   } = calculations;
 
   const {
@@ -352,13 +354,14 @@ export function BorrowForm({ calculations, loan }: BorrowFormProps) {
     return activeStep?.title || "Continue";
   }, [modalSteps]);
 
-  // Available to borrow token override: show available amount instead of wallet balance
+  // Available to borrow token override: show the max borrow (adding all wallet gOHM)
+  // instead of the USDS wallet balance. Borrow Max applies it.
   const usdsTokenWithAvailable = useMemo(
     () => ({
       ...usdsToken,
-      balance: additionalBorrowingAvailable,
+      balance: maxBorrowWithWallet,
     }),
-    [usdsToken, additionalBorrowingAvailable],
+    [usdsToken, maxBorrowWithWallet],
   );
 
   return (
@@ -378,6 +381,7 @@ export function BorrowForm({ calculations, loan }: BorrowFormProps) {
           token={usdsTokenWithAvailable}
           value={borrowInputValue}
           onChange={handleBorrowInputChange}
+          onMax={handleMaxBorrow}
           disabled={isAnyPending}
         />
 
