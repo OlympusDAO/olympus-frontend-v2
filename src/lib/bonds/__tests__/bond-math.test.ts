@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bondTokenId,
   claimDate,
   discount,
   floorHitTime,
@@ -115,5 +116,13 @@ describe("floorHitTime", () => {
         floor: 21.28,
       }),
     ).toBe(1000);
+  });
+});
+
+describe("bondTokenId", () => {
+  it("matches FixedTermTeller.getTokenId on mainnet", () => {
+    expect(bondTokenId("0x64aa3364F17a4D01c6f1751Fd97C2BD3D7e7f1D5", 1_765_843_200)).toBe(
+      43432100719038110549390063494480273701362281110152539903815731481653730598744n,
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { formatUnits } from "viem";
+import { type Address, encodePacked, formatUnits, hexToBigInt, keccak256 } from "viem";
 import { BOND_SLIPPAGE_BPS, DAY_SECONDS } from "@/lib/bonds/constants";
 
 /**
@@ -84,4 +84,10 @@ export function formatUtc(sec: number): string {
   const hh = String(d.getUTCHours()).padStart(2, "0");
   const mm = String(d.getUTCMinutes()).padStart(2, "0");
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${hh}:${mm} UTC`;
+}
+
+/** FixedTermTeller.getTokenId: keccak256(abi.encodePacked(underlying, uint48(expiry / 1 days))). */
+export function bondTokenId(underlying: Address, expirySec: number): bigint {
+  const dayIndex = Math.floor(expirySec / DAY_SECONDS);
+  return hexToBigInt(keccak256(encodePacked(["address", "uint48"], [underlying, dayIndex])));
 }
