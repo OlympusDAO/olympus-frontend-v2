@@ -1,6 +1,9 @@
-import { act, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { minAmountOut } from "@/lib/bonds/bond-math";
+import { claimDate, minAmountOut } from "@/lib/bonds/bond-math";
+import { reserveBondKeys } from "@/lib/hooks/bonds/reserveBondIndexer";
 import type { MyBond } from "@/lib/hooks/bonds/useMyBonds";
 import type { ReserveBondMarket } from "@/lib/hooks/bonds/useReserveBondMarkets";
 import { renderHookWithProviders } from "@/test/test-utils";
@@ -13,6 +16,9 @@ const s = vi.hoisted(() => ({
   isLive: true,
   simulateError: null as Error | null,
   writes: [] as { fn: string; args: readonly unknown[] }[],
+  simulateDelay: 0,
+  success: false,
+  receipt: null as null | Promise<{ blockNumber: bigint }>,
 }));
 
 vi.mock("wagmi", () => ({
@@ -20,9 +26,12 @@ vi.mock("wagmi", () => ({
   usePublicClient: () => ({
     readContract: async () => s.isLive,
     simulateContract: async () => {
+      if (s.simulateDelay) await new Promise((r) => setTimeout(r, s.simulateDelay));
       if (s.simulateError) throw s.simulateError;
       return { result: [0n, 0] };
     },
+    getTransactionReceipt: () => s.receipt,
+    getBlock: async () => ({ timestamp: 1_765_300_000n }),
   }),
 }));
 vi.mock("@/lib/hooks/useTokenAllowance.tsx", () => ({
@@ -37,9 +46,9 @@ vi.mock("@/lib/hooks/useContractWriteFlow", () => ({
       s.writes.push({ fn: functionName, args });
     },
     isPending: false,
-    isSuccess: false,
+    isSuccess: functionName === "purchase" && s.success,
     error: null,
-    hash: undefined,
+    hash: functionName === "purchase" && s.success ? "0xabc" : undefined,
     reset: vi.fn(),
   }),
 }));
@@ -59,6 +68,56 @@ describe("usePurchaseBond", () => {
     s.isLive = true;
     s.simulateError = null;
     s.writes = [];
+    s.simulateDelay = 0;
+    s.success = false;
+    s.receipt = null;
+  });
+
+  const withClient = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children);
+    return { client, wrapper };
+  };
+
+  it("records the claim date even if the card unmounts before the receipt arrives", async () => {
+    // The purchase that sells out a market unmounts the card on the next refetch.
+    let resolve!: (r: { blockNumber: bigint }) => void;
+    s.receipt = new Promise((r) => {
+      resolve = r;
+    });
+    s.success = true;
+    const { client, wrapper } = withClient();
+    const { unmount } = renderHook(() => usePurchaseBond(market), { wrapper });
+    unmount();
+    resolve({ blockNumber: 1n });
+    await waitFor(() =>
+      expect(client.getQueryData(reserveBondKeys.pending(ACCOUNT))).toEqual([
+        claimDate(1_765_300_000, 691_200),
+      ]),
+    );
+  });
+
+  it("refreshes the price and quote after a price move", async () => {
+    s.simulateError = new Error(
+      "reverted with the following reason: Auctioneer_AmountLessThanMinimum()",
+    );
+    const { client, wrapper } = withClient();
+    const spy = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(() => usePurchaseBond(market), { wrapper });
+    await act(() =>
+      result.current.purchase({ amountRaw: 10n ** 21n, quotePayoutRaw: 46_320_000_000n }),
+    );
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["readContract"] });
+    expect(spy).toHaveBeenCalledWith({ queryKey: ["readContracts"] });
+  });
+
+  it("sends one purchase when the button is clicked twice", async () => {
+    s.simulateDelay = 20;
+    const { result } = renderHookWithProviders(() => usePurchaseBond(market));
+    const args = { amountRaw: 10n ** 21n, quotePayoutRaw: 46_320_000_000n };
+    await act(() => Promise.all([result.current.purchase(args), result.current.purchase(args)]));
+    expect(s.writes).toHaveLength(1);
   });
 
   it("sends purchase with the treasury as referrer and 0.5% slippage", async () => {

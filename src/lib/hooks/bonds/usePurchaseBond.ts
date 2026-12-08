@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Abi } from "viem";
 import { mainnet } from "viem/chains";
 import { useAccount, usePublicClient } from "wagmi";
@@ -82,9 +82,10 @@ export function usePurchaseBond(market?: ReserveBondMarket): {
   // before the indexer catches up. Uses the block time, not the browser clock.
   const { isSuccess, hash } = flow;
   const vestingSec = market?.vestingSec;
+  // No unmount guard: the purchase that sells out a market unmounts this card on the next
+  // refetch, and the expiry goes to the shared query cache, which outlives the card.
   useEffect(() => {
     if (!isSuccess || !hash || vestingSec === undefined) return;
-    let cancelled = false;
     (async () => {
       let ts = Date.now() / 1000;
       try {
@@ -95,18 +96,25 @@ export function usePurchaseBond(market?: ReserveBondMarket): {
       } catch {
         // fall back to the browser clock
       }
-      if (cancelled) return;
       addPendingBondExpiry(queryClient, account, claimDate(ts, vestingSec));
       queryClient.invalidateQueries({ queryKey: ["reserve-bonds"] });
     })();
-    return () => {
-      cancelled = true;
-    };
   }, [isSuccess, hash, vestingSec, publicClient, queryClient, account]);
+
+  // Guards the isLive + simulate round trips, before the write flow's own guard kicks in.
+  const checkingRef = useRef(false);
+  const [checking, setChecking] = useState(false);
+  const refreshReads = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ["readContract"] });
+    queryClient.invalidateQueries({ queryKey: ["readContracts"] });
+  }, [queryClient]);
 
   const purchase = useCallback(
     async ({ amountRaw, quotePayoutRaw }: { amountRaw: bigint; quotePayoutRaw: bigint }) => {
       if (!market || !account || !teller || !referrer || !aggregator || !publicClient) return;
+      if (checkingRef.current) return;
+      checkingRef.current = true;
+      setChecking(true);
       setLocalError(undefined);
       const args = [account, referrer, market.id, amountRaw, minAmountOut(quotePayoutRaw)] as const;
       try {
@@ -118,8 +126,7 @@ export function usePurchaseBond(market?: ReserveBondMarket): {
         });
         if (!live) {
           setLocalError("market-closed");
-          queryClient.invalidateQueries({ queryKey: ["readContract"] });
-          queryClient.invalidateQueries({ queryKey: ["readContracts"] });
+          refreshReads();
           return;
         }
         await publicClient.simulateContract({
@@ -129,13 +136,18 @@ export function usePurchaseBond(market?: ReserveBondMarket): {
           args,
           account,
         });
+        await flow.write({ args, queryKey: reserveBondKeys.markets });
       } catch (e) {
-        setLocalError(bondErrorKind(e));
-        return;
+        const kind = bondErrorKind(e);
+        setLocalError(kind);
+        // The card must show the price and quote the retry will use.
+        if (kind === "price-moved" || kind === "market-closed") refreshReads();
+      } finally {
+        checkingRef.current = false;
+        setChecking(false);
       }
-      await flow.write({ args, queryKey: reserveBondKeys.markets });
     },
-    [market, account, teller, referrer, aggregator, publicClient, flow, queryClient],
+    [market, account, teller, referrer, aggregator, publicClient, flow, refreshReads],
   );
 
   const writeError = flow.error ? bondErrorKind(flow.error) : undefined;
@@ -156,7 +168,7 @@ export function usePurchaseBond(market?: ReserveBondMarket): {
     purchase,
     status: approval.isPending
       ? "approving"
-      : flow.isPending
+      : flow.isPending || checking
         ? "confirming"
         : flow.isSuccess
           ? "success"
