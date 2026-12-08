@@ -32,6 +32,7 @@ import {
   parseAmount,
   termDays,
   toInputValue,
+  toRoundedInputValue,
 } from "../utils/format";
 
 const MAX_UINT = 2n ** 256n - 1n;
@@ -223,7 +224,7 @@ export function BorrowForm({
               size="xs"
               variant="secondary"
               disabled={limit === 0n}
-              onClick={() => setBorrowInput(toInputValue((limit * BigInt(pct)) / 100n, 9))}
+              onClick={() => setBorrowInput(toRoundedInputValue((limit * BigInt(pct)) / 100n, 9))}
             >
               {pct}%
             </Button>

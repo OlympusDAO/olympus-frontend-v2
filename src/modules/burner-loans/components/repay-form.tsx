@@ -16,7 +16,14 @@ import { BurnerTxDialog } from "./burner-tx-dialog";
 import { ProjectedPosition } from "./projected-position";
 import { PriceRiskChart } from "./price-risk-chart";
 import { ohmToken } from "./tokens";
-import { formatAmount, formatHealth, formatOhm, parseAmount, toInputValue } from "../utils/format";
+import {
+  formatAmount,
+  formatHealth,
+  formatOhm,
+  parseAmount,
+  toInputValue,
+  toRoundedInputValue,
+} from "../utils/format";
 
 const PRESETS = [25, 50, 100] as const;
 
@@ -137,7 +144,13 @@ export function RepayForm({
               key={pct}
               size="xs"
               variant="secondary"
-              onClick={() => setInput(toInputValue((position.debtOhm * BigInt(pct)) / 100n, 9))}
+              onClick={() =>
+                setInput(
+                  pct === 100
+                    ? toInputValue(position.debtOhm, 9)
+                    : toRoundedInputValue((position.debtOhm * BigInt(pct)) / 100n, 9),
+                )
+              }
             >
               {pct === 100 ? "Full" : `${pct}%`}
             </Button>

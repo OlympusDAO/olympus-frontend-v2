@@ -94,3 +94,9 @@ export function toInputValue(value: bigint, decimals: number): string {
   if (value === 0n) return "";
   return formatUnits(value, decimals);
 }
+
+/** Input value rounded down to `places` decimals, for percentage presets (never above the source). */
+export function toRoundedInputValue(value: bigint, decimals: number, places = 2): string {
+  const step = decimals > places ? 10n ** BigInt(decimals - places) : 1n;
+  return toInputValue((value / step) * step, decimals);
+}
