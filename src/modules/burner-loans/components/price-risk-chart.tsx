@@ -588,7 +588,12 @@ export function PriceRiskChart({
         )}
       </div>
 
-      {loan === undefined ? (
+      {loan === undefined && before && before.debtOhm > 0n ? (
+        <p className="px-4 pb-4 text-xs text-secondary-t sm:px-5">
+          This repays the loan in full, so there's nothing left to liquidate. The dashed line is
+          where it sits today.
+        </p>
+      ) : loan === undefined ? (
         <p className="px-4 pb-4 text-xs text-secondary-t sm:px-5">
           Enter an amount to see where your loan sits. Below {usd(crossover)} the backing floor sets
           the limit; above it, OHM's market price does.

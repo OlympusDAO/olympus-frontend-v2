@@ -136,6 +136,10 @@ export function CollateralForm({ position, now }: { position: BurnerPosition; no
         maturity={position.maturity}
         now={now}
         fee={0n}
+        emptyState={{
+          title: "Nothing left deposited",
+          body: `All of your ${market.symbol} goes back to your wallet.`,
+        }}
       />
 
       <div className="lg:col-span-2">

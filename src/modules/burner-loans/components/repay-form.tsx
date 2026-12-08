@@ -178,6 +178,10 @@ export function RepayForm({
         maturity={position.maturity}
         now={now}
         fee={0n}
+        emptyState={{
+          title: "Loan closed",
+          body: `Your ${formatAmount(position.collateral, market.decimals)} ${market.symbol} goes back to your wallet.`,
+        }}
       />
 
       <div className="lg:col-span-2">

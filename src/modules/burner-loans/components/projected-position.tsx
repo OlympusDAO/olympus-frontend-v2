@@ -45,6 +45,7 @@ export function ProjectedPosition({
   now,
   fee,
   footnotes,
+  emptyState,
 }: {
   market: BurnerMarket;
   collateral: bigint;
@@ -54,6 +55,8 @@ export function ProjectedPosition({
   /** Undefined while unknown (quoted once collateral is deposited). */
   fee?: bigint;
   footnotes?: ReactNode;
+  /** Shown instead of the default "No position" copy, e.g. when an action closes the loan. */
+  emptyState?: { title: string; body: string };
 }) {
   const prices = market.prices;
   const hasPosition = collateral > 0n || debtOhm > 0n;
@@ -72,9 +75,11 @@ export function ProjectedPosition({
 
       {!hasPosition ? (
         <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
-          <p className="text-sm/5 font-semibold text-secondary-t">No position</p>
+          <p className="text-sm/5 font-semibold text-secondary-t">
+            {emptyState?.title ?? "No position"}
+          </p>
           <p className="mt-1 text-xs/4 text-secondary-t">
-            Deposit {market.symbol} and choose how much OHM to borrow.
+            {emptyState?.body ?? `Deposit ${market.symbol} and choose how much OHM to borrow.`}
           </p>
         </div>
       ) : (
