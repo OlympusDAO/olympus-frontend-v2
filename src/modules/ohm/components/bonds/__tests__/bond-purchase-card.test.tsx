@@ -201,6 +201,24 @@ describe("BondPurchaseCard", () => {
     expect(button(/bond anyway/i)).toBeDisabled();
   });
 
+  it("still makes people confirm when the price moved above spot", async () => {
+    s.error = "price-moved";
+    render(<BondPurchaseCard market={market} spot={21.4} />);
+    await typeAmount("1000");
+    expect(button(/bond at the new price/i)).toBeDisabled();
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(button(/bond at the new price/i)).toBeEnabled();
+  });
+
+  it("asks again when the reason to confirm changes", async () => {
+    const { rerender } = render(<BondPurchaseCard market={market} spot={undefined} />);
+    await typeAmount("1000");
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(button(/bond anyway/i)).toBeEnabled();
+    rerender(<BondPurchaseCard market={market} spot={21.4} />);
+    expect(button(/bond anyway/i)).toBeDisabled();
+  });
+
   it("makes people confirm when spot is unknown", async () => {
     render(<BondPurchaseCard market={market} spot={undefined} />);
     await typeAmount("1000");

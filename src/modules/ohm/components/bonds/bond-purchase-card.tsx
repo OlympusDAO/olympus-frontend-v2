@@ -107,6 +107,11 @@ export function BondPurchaseCard({
   const claimSec = claimDate(nowSec, market.vestingSec);
   const disc = discount(market.price, spot);
   const needsAck = disc === undefined || disc < 0;
+  // A tick given for one reason (spot unknown) doesn't carry over to another (a premium).
+  const ackReason = disc === undefined ? "no-spot" : disc < 0 ? "premium" : "none";
+  useEffect(() => {
+    setAck(false);
+  }, [ackReason]);
   const overMax = amountRaw !== undefined && amountRaw > market.maxAmountInRaw;
   const overBalance =
     isConnected && amountRaw !== undefined && balance !== undefined && amountRaw > balance;
@@ -231,8 +236,9 @@ export function BondPurchaseCard({
     label = "Bond at the new price";
   } else if (needsAck && canSubmit) {
     label = "Bond anyway";
-    disabled = !ack;
   }
+  // Applies to every send path, including the retry after a price move.
+  if (isConnected && !needsApproval && needsAck && canSubmit && !ack) disabled = true;
 
   const showSteps = isConnected && canSubmit && (needsApproval || approvedHere);
   const confirming = bond.status === "confirming";
