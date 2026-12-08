@@ -172,9 +172,24 @@ export function useReserveBondMarkets(): {
     return candidates
       .flatMap(({ id, market }, i): ReserveBondMarket[] => {
         const r = (k: number) => stage2.data?.[i * PER + k]?.result;
-        const terms = r(0) as readonly [bigint, bigint, number, number, number] | undefined;
+        // Deployed SDA v3 layouts (olympus-v3 src/interfaces/IBondSDA.sol), not bond-contracts main:
+        // terms = controlVariable, maxDebt, vesting, conclusion
+        // metadata = lastTune, lastDecay, length, depositInterval, tuneInterval,
+        //   tuneAdjustmentDelay, debtDecayInterval, tuneIntervalCapacity, tuneBelowCapacity, lastTuneDebt
+        const terms = r(0) as readonly [bigint, bigint, number, number] | undefined;
         const meta = r(1) as
-          | readonly [number, number, number, number, number, number, bigint, bigint, bigint]
+          | readonly [
+              number,
+              number,
+              number,
+              number,
+              number,
+              number,
+              number,
+              bigint,
+              bigint,
+              bigint,
+            ]
           | undefined;
         const currentDebt = r(2) as bigint | undefined;
         const cv = r(3) as bigint | undefined;
@@ -221,8 +236,8 @@ export function useReserveBondMarkets(): {
             id,
             owner,
             quoteToken: { address: quote, symbol, decimals },
-            vestingSec: Number(terms[4]),
-            startSec: Number(terms[2]),
+            vestingSec: Number(terms[2]),
+            startSec: Number(terms[3]) - Number(meta[2]),
             concludesSec: Number(terms[3]),
             price,
             // marketPrice = controlVariable × currentDebt / scale, before the floor clamp
@@ -236,7 +251,7 @@ export function useReserveBondMarkets(): {
             maxPayoutOhm: ohmAmount(maxPayout),
             maxAmountInRaw: maxIn,
             currentDebtOhm: ohmAmount(currentDebt),
-            decay: { lastDecaySec: Number(meta[1]), lengthSec: Number(meta[5]) },
+            decay: { lastDecaySec: Number(meta[1]), lengthSec: Number(meta[6]) },
             feeShare: Number(fee ?? 0) / FEE_DECIMALS,
           },
         ];

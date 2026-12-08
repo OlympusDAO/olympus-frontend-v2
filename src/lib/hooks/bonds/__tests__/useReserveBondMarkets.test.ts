@@ -41,9 +41,12 @@ function call(fn: string, args: readonly unknown[] = []): unknown {
         10n ** 27n,
       ];
     case "terms":
-      return [1n, 0n, 1_765_184_400, 1_765_278_000, 691_200];
+      // controlVariable, maxDebt, vesting, conclusion (deployed SDA v3 layout)
+      return [1n, 0n, 691_200, 1_765_278_000];
     case "metadata":
-      return [0, 1_765_226_400, 0, 0, 0, 3_600_000, 0n, 0n, 0n];
+      // lastTune, lastDecay, length, depositInterval, tuneInterval, tuneAdjustmentDelay,
+      // debtDecayInterval, tuneIntervalCapacity, tuneBelowCapacity, lastTuneDebt
+      return [0, 1_765_226_400, 93_600, 14_400, 86_400, 21_600, 259_200, 0n, 0n, 0n];
     case "currentDebt":
       return 1_000_000_000_000n;
     case "currentControlVariable":
@@ -118,7 +121,8 @@ describe("useReserveBondMarkets", () => {
     expect(m.maxPayoutOhm).toBe(200);
     expect(m.vestingSec).toBe(691_200);
     expect(m.concludesSec).toBe(1_765_278_000);
-    expect(m.decay).toEqual({ lastDecaySec: 1_765_226_400, lengthSec: 3_600_000 });
+    expect(m.startSec).toBe(1_765_278_000 - 93_600);
+    expect(m.decay).toEqual({ lastDecaySec: 1_765_226_400, lengthSec: 259_200 });
     expect(m.feeShare).toBe(0);
   });
 

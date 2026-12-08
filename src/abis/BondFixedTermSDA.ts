@@ -79,15 +79,11 @@ export default [
       },
       {
         type: "uint48",
-        name: "start",
+        name: "vesting",
       },
       {
         type: "uint48",
         name: "conclusion",
-      },
-      {
-        type: "uint48",
-        name: "vesting",
       },
     ],
   },
@@ -108,6 +104,10 @@ export default [
       {
         type: "uint48",
         name: "lastDecay",
+      },
+      {
+        type: "uint32",
+        name: "length",
       },
       {
         type: "uint32",
