@@ -25,6 +25,7 @@ export type TokenInfo = {
 
 export enum TokenName {
   USDS = "USDS",
+  USDE = "USDE",
   OHM = "OHM",
   SOHM = "SOHM",
   GOHM = "GOHM",
@@ -42,6 +43,14 @@ export const TOKENS: Record<TokenName, TokenInfo> = {
     symbol: "USDS",
     decimals: 18,
     icon: "USDSColorTokenIcon",
+  },
+  USDE: {
+    addresses: {
+      [mainnet.id]: "0x4c9EDD5852cd905f086C759E8383e09bff1E68B3",
+    },
+    symbol: "USDe",
+    decimals: 18,
+    icon: "USDeTokenIcon",
   },
   OHM: {
     addresses: {

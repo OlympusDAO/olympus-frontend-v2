@@ -24,6 +24,8 @@ import { OverviewPage } from "@/modules/pulse/pages/overview-page";
 import { TreasuryPage } from "@/modules/pulse/pages/treasury-page";
 import { ProtocolPage } from "@/modules/pulse/pages/protocol-page.tsx";
 import { FeedPage } from "@/modules/pulse/pages/feed-page.tsx";
+import { BurnerBorrowPage } from "@/modules/burner-loans/pages/borrow-page.tsx";
+import { BurnerMetricsPage } from "@/modules/burner-loans/pages/metrics-page.tsx";
 import { ChainGuard } from "@/components/chain-guard";
 import { RouteErrorElement } from "@/components/route-error-element";
 
@@ -54,6 +56,14 @@ const coolerV1Guard = (el: React.ReactNode) => (
 
 const ohmContractsGuard = (el: React.ReactNode) => (
   <ChainGuard supportedChains={MAINNET_AND_SEPOLIA} featureName="This page">
+    {el}
+  </ChainGuard>
+);
+
+// Burner Loans reads and writes mainnet contracts only (not yet deployed; fork via
+// VITE_CONTRACT_OVERRIDES in dev). Metrics reads chain state too, so both are guarded.
+const burnerLoansGuard = (el: React.ReactNode) => (
+  <ChainGuard supportedChains={MAINNET_ONLY} featureName="Burner Loans">
     {el}
   </ChainGuard>
 );
@@ -115,6 +125,11 @@ export const router = createHashRouter([
       { path: "cds/metrics", element: <CDMetricsPage /> },
       { path: "cds/statistics", element: <Navigate to="/cds/metrics" replace /> },
       { path: "cds/activity", element: <StubPage title="Activity" /> },
+
+      // Burner Loans section
+      { path: "burner", element: <Navigate to="/burner/borrow" replace /> },
+      { path: "burner/borrow", element: burnerLoansGuard(<BurnerBorrowPage />) },
+      { path: "burner/metrics", element: burnerLoansGuard(<BurnerMetricsPage />) },
 
       // DAO section — voting and delegating write to Governor Bravo (mainnet-only).
       // Contract parameters is a read-only view, no guard needed.

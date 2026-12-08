@@ -111,3 +111,25 @@ giving the bridge the OHM the pool would have minted or released.
 To test the Safe flow, connect as a Safe that exists on the fork, such as the DAO MS. Its code and
 `getThreshold` are what mark it as a Safe. Have its owners call `approveHash` and `execTransaction`,
 impersonated, to execute a proposal.
+
+# Burner Loans — Local Fork Testing
+
+Burner Loans isn't on mainnet yet, so its addresses in `src/lib/contracts.ts` are empty and the pages
+show "isn't live on this network". To test against a fork with the contracts deployed and launched,
+pass their addresses through `VITE_CONTRACT_OVERRIDES` (dev builds only):
+
+```bash
+VITE_MAINNET_RPC_URL=http://localhost:8545 \
+VITE_CONTRACT_OVERRIDES='{"BURNER_LOANS_CORE":"0x…","BURNER_LOANS_COLLATERAL":"0x…","BURNER_LOANS_DEBT":"0x…","BURNER_LOANS_LENS":"0x…","BURNER_LOANS_CONFIG":"0x…","BURNER_LOANS_INVENTORY":"0x…","BURNER_LOANS_RISK":"0x…"}' \
+pnpm dev
+```
+
+Notes:
+
+- Every approval goes to Core (USDe for deposits, OHM for repay), not to the contract being called.
+- Due dates are judged against block time, so `evm_increaseTime` + `evm_mine` moves a loan to due
+  soon or past due. The page re-reads the block every 30 seconds, or on reload.
+- Chainlink feeds go stale after a time warp (ETH/USD allows 1 hour), which breaks PRICE. Replace
+  the feeds PRICE reads with ones that report `block.timestamp` as `updatedAt` before warping.
+- Lens reads a cached OHM/USDe price for up to 300 seconds. Call `PriceCache.cachePrice(OHM, USDe)`
+  after moving a price feed to see the change right away.

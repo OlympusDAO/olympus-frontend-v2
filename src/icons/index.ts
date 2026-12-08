@@ -15,6 +15,7 @@ export { default as banknoteArrowDownIcon } from "./banknote-arrow-down.svg?reac
 export { default as swapIcon } from "./swap.svg?react";
 
 export { default as USDSColorTokenIcon } from "./tokens/USDS.svg?react";
+export { default as USDeTokenIcon } from "./tokens/USDe.svg?react";
 export { default as OHMTokenIcon } from "./tokens/OHM.svg?react";
 export { default as GOHMTokenIcon } from "./tokens/gOHM.svg?react";
 export { default as iOHMTokenIcon } from "./tokens/iOHM.svg?react";
