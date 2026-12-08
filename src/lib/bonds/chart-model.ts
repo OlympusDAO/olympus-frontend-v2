@@ -28,6 +28,8 @@ export type BondChartInput = {
   decay: { lastDecaySec: number; lengthSec: number };
   /** Total OHM the market started with (sold + remaining). */
   capacityOhm: number;
+  /** OHM sold so far per the chain. Covers purchases the indexer hasn't caught up on. */
+  soldOhm?: number;
   /** For the "your bond" preview; preview is hidden without it. */
   currentDebtOhm?: number;
 };
@@ -164,6 +166,10 @@ export function buildBondChartModel(input: BondChartInput): BondChartModel {
   for (const p of purchases) {
     cum += p.payoutOhm;
     sold.push({ t: p.timeSec, cumOhm: cum });
+  }
+  if (input.soldOhm !== undefined && input.soldOhm > cum + 1e-9) {
+    cum = input.soldOhm;
+    sold.push({ t: nowSec, cumOhm: cum });
   }
   const duration = closeSec - openSec;
   const evenPaceNow =

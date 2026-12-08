@@ -39,6 +39,15 @@ describe("BondPriceChart", () => {
     expect(screen.getByText(/Your bond →/)).toBeInTheDocument();
   });
 
+  it("keeps the preview label inside the plot early in a market", () => {
+    const early = { ...sampleInput(), nowSec: 0.5 * 3600 };
+    render(<BondPriceChart input={early} quoteSymbol="USDe" previewPayoutOhm={120} />);
+    const label = screen.getByText(/Your bond →/);
+    expect(label).toHaveAttribute("text-anchor", "start");
+    // 720px default width, 52px left pad: now sits ~12px into the plot
+    expect(Number(label.getAttribute("x"))).toBeGreaterThan(52 + (0.5 / 26) * 648);
+  });
+
   it("says how long the bond has sat on the floor", () => {
     const H = 3600;
     const input = {

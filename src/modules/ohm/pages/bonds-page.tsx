@@ -54,6 +54,7 @@ function LiveMarket({
       purchases,
       decay: market.decay,
       capacityOhm: market.capacityOhm + market.soldOhm,
+      soldOhm: market.soldOhm,
       currentDebtOhm: market.currentDebtOhm,
     }),
     [market, row, purchases, spot],

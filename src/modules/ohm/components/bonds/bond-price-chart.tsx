@@ -127,6 +127,9 @@ export function BondPriceChart({
       ? priceAfterPurchase(bondNow, input.currentDebtOhm, previewPayoutOhm)
       : undefined;
   const ghostX = nowX + 9;
+  const ghostLabel = ghostTo !== undefined ? `Your bond → ${fmt(ghostTo, 2)}` : "";
+  // Left of now by default; right of the ghost when that would cross the plot's left edge.
+  const ghostLeft = nowX - 8 - ghostLabel.length * 6.4 >= PL;
 
   // ── Discount bracket at now ──────────────────────────
   const discX = nowX + (ghostTo !== undefined ? 22 : 16);
@@ -596,12 +599,12 @@ export function BondPriceChart({
               />
               <circle cx={ghostX} cy={y(ghostTo)} r="4" fill="var(--text-primary)" />
               <text
-                x={nowX - 8}
+                x={ghostLeft ? nowX - 8 : ghostX + 10}
                 y={y(bondNow) + 24}
-                textAnchor="end"
+                textAnchor={ghostLeft ? "end" : "start"}
                 className="fill-[var(--text-primary)] text-[11px] font-semibold"
               >
-                Your bond → {fmt(ghostTo, 2)}
+                {ghostLabel}
               </text>
             </g>
           )}

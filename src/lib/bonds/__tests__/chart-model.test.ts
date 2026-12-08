@@ -21,6 +21,13 @@ describe("buildBondChartModel", () => {
     expect(m.sold.at(-1)?.cumOhm).toBeCloseTo(640, 6);
   });
 
+  it("counts sales the indexer hasn't caught up on yet", () => {
+    const m = buildBondChartModel({ ...sampleInput(), soldOhm: 713.46 });
+    expect(m.soldNow).toBeCloseTo(713.46, 6);
+    expect(m.sold.at(-1)).toEqual({ t: 11.67 * H, cumOhm: 713.46 });
+    expect(m.hoverAt(20 * H)).toMatchObject({ kind: "projected", soldOhm: 713.46 });
+  });
+
   it("has one discount zone when spot stays above the bond", () => {
     const m = buildBondChartModel(sampleInput());
     expect(m.zones).toHaveLength(1);
