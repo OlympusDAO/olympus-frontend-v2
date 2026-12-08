@@ -88,14 +88,51 @@ export type LastReserveMarket = {
   soldOut: boolean;
 };
 
+/** Sold out, allowing for dust below one-thousandth of capacity. */
+function isSoldOut(capacity: number, sold: number): boolean {
+  return capacity > 0 && sold >= capacity * 0.999;
+}
+
+/**
+ * Sold and paid per the purchases. The indexer only fills the market row's totals on
+ * MarketClosed, which a market that runs out of time (or drains without tripping the
+ * debt breaker) never emits.
+ */
+function totals(row: GetBondsMarkets200DataItem, purchases: ChartPurchase[]) {
+  return {
+    sold: Math.max(
+      parseDecimal(row.soldInPayoutToken),
+      purchases.reduce((s, p) => s + p.payoutOhm, 0),
+    ),
+    paid: Math.max(
+      parseDecimal(row.purchasedInQuoteToken),
+      purchases.reduce((s, p) => s + p.paidQuote, 0),
+    ),
+  };
+}
+
+/** When the market stopped selling, or undefined while it's still running. */
+export function marketEndedSec(
+  row: GetBondsMarkets200DataItem,
+  purchases: ChartPurchase[],
+  nowSec: number,
+): number | undefined {
+  if (row.closedTimestamp) return Number(row.closedTimestamp) / 1000;
+  const { sold } = totals(row, purchases);
+  if (isSoldOut(parseDecimal(row.capacityInPayoutToken), sold) && purchases.length > 0) {
+    return Math.max(...purchases.map((p) => p.timeSec));
+  }
+  const conclusionSec = (Number(row.createdTimestamp) + Number(row.durationMilliseconds)) / 1000;
+  return conclusionSec <= nowSec ? conclusionSec : undefined;
+}
+
 export function summarizeLastMarket(
   row: GetBondsMarkets200DataItem,
   purchases: ChartPurchase[],
+  endedSec: number,
 ): LastReserveMarket {
-  const sold = parseDecimal(row.soldInPayoutToken);
-  const capacity = parseDecimal(row.capacityInPayoutToken);
+  const { sold, paid } = totals(row, purchases);
   const created = Number(row.createdTimestamp) / 1000;
-  const closed = Number(row.closedTimestamp) / 1000;
   const priced = purchases.filter((p) => p.spot !== undefined && p.spot > 0);
   const weight = priced.reduce((s, p) => s + p.payoutOhm, 0);
   const avgDiscount =
@@ -104,12 +141,11 @@ export function summarizeLastMarket(
       : undefined;
   return {
     id: BigInt(row.marketId),
-    closedSec: closed,
+    closedSec: endedSec,
     soldOhm: sold,
-    purchasedQuote: parseDecimal(row.purchasedInQuoteToken),
+    purchasedQuote: paid,
     avgDiscount,
-    durationSec: closed - created,
-    // Treat dust left below one-thousandth of capacity as sold out.
-    soldOut: capacity > 0 && sold >= capacity * 0.999,
+    durationSec: endedSec - created,
+    soldOut: isSoldOut(parseDecimal(row.capacityInPayoutToken), sold),
   };
 }
