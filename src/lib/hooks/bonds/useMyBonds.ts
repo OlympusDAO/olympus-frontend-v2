@@ -13,7 +13,13 @@ import {
 } from "@/lib/hooks/bonds/reserveBondIndexer";
 import { TOKENS, TokenName, getTokenAddress } from "@/lib/tokens";
 
-export type MyBond = { tokenId: bigint; expirySec: number; amountOhm: number; claimable: boolean };
+export type MyBond = {
+  tokenId: bigint;
+  expirySec: number;
+  amountOhm: number;
+  amountRaw: bigint;
+  claimable: boolean;
+};
 
 const OHM_DECIMALS = TOKENS[TokenName.OHM].decimals;
 
@@ -88,6 +94,7 @@ export function useMyBonds(address?: Address): {
               tokenId: tokenIds[i],
               expirySec,
               amountOhm: Number(formatUnits(raw[i], OHM_DECIMALS)),
+              amountRaw: raw[i],
               claimable: expirySec <= nowSec,
             },
           ]
