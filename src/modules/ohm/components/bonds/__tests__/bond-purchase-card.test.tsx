@@ -234,4 +234,15 @@ describe("BondPurchaseCard", () => {
     await typeAmount("1000");
     expect(onAmountChange).toHaveBeenLastCalledWith(46.317739694);
   });
+
+  it("drops the chart preview once the bond is bought", async () => {
+    const onAmountChange = vi.fn();
+    const { rerender } = render(
+      <BondPurchaseCard market={market} spot={22.31} onAmountChange={onAmountChange} />,
+    );
+    await typeAmount("1000");
+    s.status = "success";
+    rerender(<BondPurchaseCard market={market} spot={22.31} onAmountChange={onAmountChange} />);
+    expect(onAmountChange).toHaveBeenLastCalledWith(0);
+  });
 });

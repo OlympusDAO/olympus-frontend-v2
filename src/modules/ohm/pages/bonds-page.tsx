@@ -84,7 +84,7 @@ function LiveMarket({
 export function BondsPage() {
   const { address, isConnected } = useAccount();
   const { markets, isLoading } = useReserveBondMarkets();
-  const { market: last } = useLastReserveMarket();
+  const { market: last } = useLastReserveMarket(markets.map((m) => m.id));
   const myBonds = useMyBonds(address);
   const [selected, setSelected] = useState<bigint>();
 

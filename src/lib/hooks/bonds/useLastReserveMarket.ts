@@ -13,13 +13,16 @@ import {
   toChartPurchase,
 } from "@/lib/hooks/bonds/reserveBondIndexer";
 
-/** The most recently ended reserve bond market, if any has run. */
-export function useLastReserveMarket(): {
+/**
+ * The most recently ended reserve bond market, if any has run. Pass the live market ids:
+ * when one ends with the page open, the key changes and the query looks again.
+ */
+export function useLastReserveMarket(liveMarketIds: readonly bigint[] = []): {
   market?: LastReserveMarket & { quoteSymbol?: string };
   isLoading: boolean;
 } {
   const { data, isLoading } = useQuery({
-    queryKey: [...reserveBondKeys.markets, "last"],
+    queryKey: [...reserveBondKeys.markets, "last", liveMarketIds.map(String).join(",")],
     queryFn: async () => {
       // Markets run one after another, so the newest one that has ended is the last market.
       // Checking a few covers one that's still running alongside it.

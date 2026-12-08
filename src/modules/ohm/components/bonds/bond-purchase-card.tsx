@@ -100,8 +100,9 @@ export function BondPurchaseCard({
   const payoutOhm = payoutRaw !== undefined ? Number(formatUnits(payoutRaw, OHM_DECIMALS)) : 0;
 
   useEffect(() => {
-    onAmountChange?.(payoutOhm);
-  }, [payoutOhm, onAmountChange]);
+    // Once bought, the card shows the result, so there's nothing left to preview.
+    onAmountChange?.(bond.status === "success" ? 0 : payoutOhm);
+  }, [payoutOhm, bond.status, onAmountChange]);
 
   const nowSec = Date.now() / 1000;
   const claimSec = claimDate(nowSec, market.vestingSec);
