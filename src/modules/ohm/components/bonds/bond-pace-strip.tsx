@@ -1,0 +1,139 @@
+import type { BondChartModel } from "@/lib/bonds/chart-model";
+import { fmt } from "@/lib/bonds/format";
+
+const SAND = "var(--brand-sand-1000)";
+
+/**
+ * Cumulative OHM sold against a straight line from zero to full capacity at
+ * close. Behind the line means the price keeps easing down.
+ */
+export function BondPaceStrip({
+  model,
+  capacityOhm,
+  x,
+  padLeft,
+  endX,
+  nowX,
+  width,
+  compact,
+  hoverX,
+  gradientId,
+}: {
+  model: BondChartModel;
+  capacityOhm: number;
+  x(t: number): number;
+  padLeft: number;
+  endX: number;
+  nowX: number;
+  width: number;
+  compact: boolean;
+  hoverX?: number;
+  gradientId: string;
+}) {
+  const height = compact ? 100 : 116;
+  const top = 26;
+  const bottom = 22;
+  const plotH = height - top - bottom;
+  const cap = Math.max(capacityOhm, model.soldNow, 1);
+  const y = (v: number) => top + (1 - v / cap) * plotH;
+
+  let line = `M${x(model.sold[0].t)} ${y(0)}`;
+  for (const s of model.sold.slice(1)) line += `H${x(s.t)}V${y(s.cumOhm)}`;
+  line += `H${nowX}`;
+  const area = `${line}V${y(0)}H${x(model.sold[0].t)}Z`;
+  const pace = `M${padLeft} ${y(0)}L${endX} ${y(cap)}`;
+
+  const gap = model.evenPaceNow - model.soldNow;
+  const soldY = y(model.soldNow);
+  const paceY = y(model.evenPaceNow);
+  const bx = nowX + 10;
+  const bracket = `M${bx - 3} ${paceY}H${bx + 3}M${bx} ${paceY}V${soldY}M${bx - 3} ${soldY}H${bx + 3}`;
+  const color = gap > 0 ? "var(--orange)" : "var(--green)";
+  const label = compact
+    ? `${fmt(model.soldNow, 0)} sold · ${fmt(Math.abs(gap), 0)} ${gap > 0 ? "behind" : "ahead"}`
+    : `${fmt(model.soldNow, 0)} OHM sold · ${fmt(Math.abs(gap), 0)} ${gap > 0 ? "behind" : "ahead of"} an even pace`;
+  const labelW = label.length * 6.2;
+  const flip = bx + 8 + labelW > width - 4;
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      role="img"
+      aria-label={`${fmt(model.soldNow, 0)} of ${fmt(cap, 0)} OHM sold; an even pace would be ${fmt(model.evenPaceNow, 0)} by now.`}
+      className="block select-none"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={SAND} stopOpacity="0.38" />
+          <stop offset="100%" stopColor={SAND} stopOpacity="0.03" />
+        </linearGradient>
+      </defs>
+      <text
+        x={padLeft}
+        y="14"
+        className="fill-[var(--text-secondary)] text-[10px] font-semibold uppercase tracking-[0.08em]"
+      >
+        OHM sold vs. an even pace
+      </text>
+      <text x={endX} y="14" textAnchor="end" className="fill-[var(--text-secondary)] text-[11px]">
+        {fmt(cap, 0)} capacity
+      </text>
+      <line
+        x1={padLeft}
+        x2={endX}
+        y1={y(cap)}
+        y2={y(cap)}
+        stroke="var(--border-a10)"
+        strokeDasharray="2 4"
+      />
+      <line x1={padLeft} x2={endX} y1={y(0)} y2={y(0)} stroke="var(--border-a10)" />
+      <path
+        d={pace}
+        fill="none"
+        stroke="var(--text-secondary)"
+        strokeOpacity="0.7"
+        strokeDasharray="4 5"
+      />
+      <path d={area} fill={`url(#${gradientId})`} />
+      <path d={line} fill="none" stroke={SAND} strokeWidth="2" />
+      <path d={bracket} fill="none" stroke={color} strokeWidth="2" />
+      <circle
+        cx={nowX}
+        cy={soldY}
+        r="4.5"
+        fill={SAND}
+        stroke="var(--surface-bg-l1)"
+        strokeWidth="2"
+      />
+      <circle
+        cx={nowX}
+        cy={paceY}
+        r="3.5"
+        fill="none"
+        stroke="var(--text-primary)"
+        strokeOpacity="0.7"
+        strokeWidth="1.5"
+      />
+      <text
+        x={flip ? nowX - 10 : bx + 8}
+        y={(soldY + paceY) / 2 + 4}
+        textAnchor={flip ? "end" : "start"}
+        className="text-[11px] font-semibold"
+        fill={color}
+      >
+        {label}
+      </text>
+      {hoverX !== undefined && (
+        <line
+          x1={hoverX}
+          x2={hoverX}
+          y1={20}
+          y2={y(0)}
+          stroke="var(--text-primary)"
+          strokeOpacity="0.5"
+        />
+      )}
+    </svg>
+  );
+}
