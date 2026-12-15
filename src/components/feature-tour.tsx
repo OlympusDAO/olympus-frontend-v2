@@ -29,7 +29,7 @@ function buildSteps(): OlympusStep[] {
         title: "Everything starts here",
         description: `
           <ul>
-            <li><strong>Pulse</strong>${NEW_BADGE}. Live revenue, treasury health, buyback and emission activity, and every on-chain action.</li>
+            <li><strong>Pulse</strong>. Live revenue, treasury health, buyback and emission activity, and every on-chain action.</li>
             <li><strong>OHM.</strong> Balances, wrapping (previously Stake), bridging across chains.</li>
             <li><strong>Cooler.</strong> Borrow USDS against your gOHM at 0.5% APR, no liquidation risk.</li>
             <li><strong>CDs.</strong> Convertible Deposits — now built into the app.</li>

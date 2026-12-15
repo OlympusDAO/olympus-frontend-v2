@@ -1,3 +1,4 @@
+import { publicMetricQuery } from "@/lib/hooks/liveness/publicMetricQuery";
 import { useQuery } from "@tanstack/react-query";
 import { getBondsPurchases, getYrfNextYieldSets, getYrfRepoMarkets } from "@/generated/indexer";
 import { fetchAllPages } from "@/lib/indexer/paginate";
@@ -54,8 +55,7 @@ const MARKET_IDS_PER_REQUEST = 200;
 
 export function useYrfHistory() {
   return useQuery<YrfHistory>({
-    queryKey: ["yrfHistory"],
-    queryFn: async () => {
+    ...publicMetricQuery(["yrfHistory"], 300_000, async () => {
       // 1. Fetch yield events and market IDs from YRF subgraph (paginated)
       const [nextYieldSets, repoMarkets, latestNextYieldSets] = await Promise.all([
         fetchAllPages((cursor) => getYrfNextYieldSets({ orderBy: "id", order: "asc", ...cursor })),
@@ -186,8 +186,7 @@ export function useYrfHistory() {
         currentWeeklyYield,
         currentWeekUsdSpent,
       };
-    },
-    staleTime: 300_000,
+    }),
     refetchInterval: 600_000,
   });
 }

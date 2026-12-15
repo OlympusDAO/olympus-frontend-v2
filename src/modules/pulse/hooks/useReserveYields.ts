@@ -1,3 +1,4 @@
+import { publicMetricQuery } from "@/lib/hooks/liveness/publicMetricQuery";
 import { useQuery } from "@tanstack/react-query";
 import { DEFILLAMA_YIELDS_URL, DEFILLAMA_POOLS, LP_POOL_MAP } from "@/lib/constants";
 
@@ -39,16 +40,14 @@ async function fetchLpApys(): Promise<Record<string, number>> {
 
 export function useReserveYields() {
   return useQuery<ReserveYields>({
-    queryKey: ["reserveYields"],
-    queryFn: async () => {
+    ...publicMetricQuery(["reserveYields"], 30_000, async () => {
       const [susdeApy, susdsApy, lpApys] = await Promise.all([
         fetchPoolApy(DEFILLAMA_POOLS.SUSDE),
         fetchPoolApy(DEFILLAMA_POOLS.SUSDS),
         fetchLpApys(),
       ]);
       return { susdeApy, susdsApy, lpApys };
-    },
-    staleTime: 30_000,
+    }),
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
