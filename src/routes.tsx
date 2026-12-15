@@ -11,6 +11,7 @@ import { CoolerActivityLayout } from "@/modules/cooler/pages/activity-page.tsx";
 import { WrapPage } from "@/modules/ohm/pages/wrap-page.tsx";
 import { UtilityPage } from "@/modules/ohm/pages/utility-page.tsx";
 import { BridgePage } from "@/modules/ohm/pages/bridge-page.tsx";
+import { BondsPage } from "@/modules/ohm/pages/bonds-page.tsx";
 import { CoolerBorrowPage } from "@/modules/cooler/pages/borrow-page.tsx";
 import { CoolerV1Page } from "@/modules/cooler/pages/v1";
 import { ProposalsPage } from "@/modules/governance/pages/proposals-page";
@@ -58,6 +59,12 @@ const ohmContractsGuard = (el: React.ReactNode) => (
   </ChainGuard>
 );
 
+const bondsGuard = (el: React.ReactNode) => (
+  <ChainGuard supportedChains={MAINNET_ONLY} featureName="Bonds">
+    {el}
+  </ChainGuard>
+);
+
 const governanceGuard = (el: React.ReactNode) => (
   <ChainGuard supportedChains={MAINNET_ONLY} featureName="Governance">
     {el}
@@ -83,10 +90,12 @@ export const router = createHashRouter([
       // - balances: intentionally multi-chain
       // - bridge: intentionally multi-chain
       // - wrap / utility: depend on mainnet/sepolia contracts
+      // - bonds: Bond Protocol reserve bond markets are mainnet only
       { path: "ohm/balances", element: <BalancesPage /> },
       { path: "ohm/wrap", element: ohmContractsGuard(<WrapPage />) },
       { path: "ohm/utility", element: ohmContractsGuard(<UtilityPage />) },
       { path: "ohm/bridge", element: <BridgePage /> },
+      { path: "ohm/bonds", element: bondsGuard(<BondsPage />) },
 
       // Legacy redirects
       { path: "home/overview", element: <Navigate to="/pulse/overview" replace /> },

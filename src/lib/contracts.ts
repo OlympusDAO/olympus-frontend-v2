@@ -52,6 +52,12 @@ export enum ContractName {
   LIMIT_ORDERS = "LIMIT_ORDERS",
   PRICE = "PRICE",
   EMISSION_MANAGER = "EMISSION_MANAGER",
+  PRICE_V2 = "PRICE_V2",
+
+  // Bond Protocol
+  BOND_AGGREGATOR = "BOND_AGGREGATOR",
+  BOND_FIXED_TERM_SDA = "BOND_FIXED_TERM_SDA",
+  BOND_FIXED_TERM_TELLER = "BOND_FIXED_TERM_TELLER",
 
   // Governance
   GOVERNOR_BRAVO = "GOVERNOR_BRAVO",
@@ -183,6 +189,21 @@ export const CONTRACTS: ContractAddresses = {
   [ContractName.EMISSION_MANAGER]: {
     [mainnet.id]: "0xA61b846D5D8b757e3d541E0e4F80390E28f0B6Ff",
     [sepolia.id]: "0x84785E392BfD02F97A9b84F85d86DEc11933ef81",
+  },
+  // PRICE v1.2 (has getPriceIn). `PRICE` above is the older v1 module.
+  [ContractName.PRICE_V2]: {
+    [mainnet.id]: "0x465cCc69d285415Bce199f855d3A68ea3537F8FE",
+  },
+
+  // ── Bond Protocol ───────────────────────────────────
+  [ContractName.BOND_AGGREGATOR]: {
+    [mainnet.id]: "0x007A66A2a13415DB3613C1a4dd1C942A285902d1",
+  },
+  [ContractName.BOND_FIXED_TERM_SDA]: {
+    [mainnet.id]: "0x007F7A1cb838A872515c8ebd16bE4b14Ef43a222",
+  },
+  [ContractName.BOND_FIXED_TERM_TELLER]: {
+    [mainnet.id]: "0x007F7735baF391e207E3aA380bb53c4Bd9a5Fed6",
   },
 
   // ── Governance ───────────────────────────────────────
