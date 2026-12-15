@@ -172,7 +172,7 @@ export function useReserveBondMarkets(): {
     return candidates
       .flatMap(({ id, market }, i): ReserveBondMarket[] => {
         const r = (k: number) => stage2.data?.[i * PER + k]?.result;
-        // Deployed SDA v3 layouts (olympus-v3 src/interfaces/IBondSDA.sol), not bond-contracts main:
+        // Field order on the deployed SDA:
         // terms = controlVariable, maxDebt, vesting, conclusion
         // metadata = lastTune, lastDecay, length, depositInterval, tuneInterval,
         //   tuneAdjustmentDelay, debtDecayInterval, tuneIntervalCapacity, tuneBelowCapacity, lastTuneDebt

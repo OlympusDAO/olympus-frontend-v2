@@ -1,13 +1,19 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
+import { encodeErrorResult, getContractError, parseAbi, RawContractError } from "viem";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { claimDate, minAmountOut } from "@/lib/bonds/bond-math";
 import { reserveBondKeys } from "@/lib/hooks/bonds/reserveBondIndexer";
 import type { MyBond } from "@/lib/hooks/bonds/useMyBonds";
 import type { ReserveBondMarket } from "@/lib/hooks/bonds/useReserveBondMarkets";
 import { renderHookWithProviders } from "@/test/test-utils";
-import { bondErrorKind, useClaimBonds, usePurchaseBond } from "../usePurchaseBond";
+import {
+  BOND_PURCHASE_ABI,
+  bondErrorKind,
+  useClaimBonds,
+  usePurchaseBond,
+} from "../usePurchaseBond";
 
 const ACCOUNT = "0x00000000000000000000000000000000000000a1";
 const TREASURY = "0xa8687A15D4BE32CC8F0a8a7B9704a4C3993D9613";
@@ -164,9 +170,33 @@ describe("usePurchaseBond", () => {
 describe("bondErrorKind", () => {
   it("classifies wallet and contract errors", () => {
     expect(bondErrorKind(new Error("User rejected the request."))).toBe("rejected");
-    expect(bondErrorKind(new Error("Auctioneer_MarketNotActive()"))).toBe("market-closed");
     expect(bondErrorKind(new Error("Auctioneer_AmountLessThanMinimum()"))).toBe("price-moved");
     expect(bondErrorKind(new Error("boom"))).toBe("unknown");
+  });
+
+  // Errors as the deployed BondFixedTermSDA declares them. They bubble up through
+  // Teller.purchase, whose own ABI doesn't include them.
+  it.each([
+    ["Auctioneer_MarketConcluded", [1_765_300_000n], "market-closed"],
+    ["Auctioneer_NotEnoughCapacity", [], "market-closed"],
+    ["Auctioneer_MaxPayoutExceeded", [], "market-closed"],
+    ["Auctioneer_AmountLessThanMinimum", [], "price-moved"],
+  ] as const)("decodes the deployed %s revert", (errorName, args, kind) => {
+    const deployed = parseAbi([
+      "error Auctioneer_MarketConcluded(uint256 conclusion_)",
+      "error Auctioneer_NotEnoughCapacity()",
+      "error Auctioneer_MaxPayoutExceeded()",
+      "error Auctioneer_AmountLessThanMinimum()",
+    ]);
+    const data = encodeErrorResult({ abi: deployed, errorName, args } as Parameters<
+      typeof encodeErrorResult
+    >[0]);
+    const error = getContractError(new RawContractError({ data }), {
+      abi: BOND_PURCHASE_ABI,
+      functionName: "purchase",
+      args: [],
+    });
+    expect(bondErrorKind(error)).toBe(kind);
   });
 });
 

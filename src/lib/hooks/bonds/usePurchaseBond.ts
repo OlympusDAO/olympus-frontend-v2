@@ -4,6 +4,7 @@ import type { Abi } from "viem";
 import { mainnet } from "viem/chains";
 import { useAccount, usePublicClient } from "wagmi";
 import BondAggregatorABI from "@/abis/BondAggregator";
+import BondFixedTermSDAABI from "@/abis/BondFixedTermSDA";
 import BondFixedTermTellerABI from "@/abis/BondFixedTermTeller";
 import { claimDate, minAmountOut } from "@/lib/bonds/bond-math";
 import { ContractName, getContractAddress } from "@/lib/contracts";
@@ -13,6 +14,12 @@ import type { ReserveBondMarket } from "@/lib/hooks/bonds/useReserveBondMarkets"
 import { useContractWriteFlow } from "@/lib/hooks/useContractWriteFlow";
 import { useTokenAllowance } from "@/lib/hooks/useTokenAllowance.tsx";
 import { useTokenApproval } from "@/lib/hooks/useTokenApproval.tsx";
+
+// A purchase can revert in the auctioneer, and the Teller's ABI doesn't list those errors.
+export const BOND_PURCHASE_ABI = [
+  ...BondFixedTermTellerABI,
+  ...BondFixedTermSDAABI.filter((item) => item.type === "error"),
+];
 
 export type BondErrorKind = "price-moved" | "market-closed" | "rejected" | "unknown";
 
@@ -26,7 +33,7 @@ export function bondErrorKind(error: unknown): BondErrorKind {
     .filter(Boolean)
     .join(" ");
   if (/Auctioneer_AmountLessThanMinimum/.test(text)) return "price-moved";
-  if (/Auctioneer_(MarketNotActive|NotEnoughCapacity|MaxPayoutExceeded)/.test(text)) {
+  if (/Auctioneer_(MarketConcluded|NotEnoughCapacity|MaxPayoutExceeded)/.test(text)) {
     return "market-closed";
   }
   if (/user rejected|user denied|UserRejectedRequestError/i.test(text)) return "rejected";
@@ -61,7 +68,7 @@ export function usePurchaseBond(market?: ReserveBondMarket): {
   const approval = useTokenApproval();
   const flow = useContractWriteFlow({
     address: teller,
-    abi: BondFixedTermTellerABI as Abi,
+    abi: BOND_PURCHASE_ABI as Abi,
     functionName: "purchase",
     toastConfig: {
       pending: { title: "Buying bond...", description: "Waiting for your purchase to confirm." },
@@ -131,7 +138,7 @@ export function usePurchaseBond(market?: ReserveBondMarket): {
         }
         await publicClient.simulateContract({
           address: teller,
-          abi: BondFixedTermTellerABI,
+          abi: BOND_PURCHASE_ABI,
           functionName: "purchase",
           args,
           account,
