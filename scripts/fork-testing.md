@@ -114,8 +114,14 @@ impersonated, to execute a proposal.
 
 # Burner Loans — Local Fork Testing
 
-Burner Loans isn't on mainnet yet, so its addresses in `src/lib/contracts.ts` are empty and the pages
-show "isn't live on this network". To test against a fork with the contracts deployed and launched,
+Burner Loans isn't on mainnet yet, so its mainnet addresses in `src/lib/contracts.ts` are empty and
+the pages show "isn't live on this network". It is deployed on Sepolia (olympus-v3 PR #380): run with
+`VITE_TESTNET_MODE=true` to use it. To test writes on a Sepolia fork, point the app at it with
+`VITE_SEPOLIA_RPC_URL=http://localhost:8546` (dev builds only). Sepolia's OHM/USD feed is a mock the
+DAO Safe refreshes by hand; when it's older than PRICE allows, prices read as unavailable and
+borrowing is blocked. On a fork, call `setTimestamp(block.timestamp)` on the feed as the Safe.
+
+For mainnet, to test against a fork with the contracts deployed and launched,
 pass their addresses through `VITE_CONTRACT_OVERRIDES` (dev builds only):
 
 ```bash

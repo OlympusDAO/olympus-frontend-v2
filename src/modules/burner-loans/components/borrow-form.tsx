@@ -104,11 +104,12 @@ export function BorrowForm({
   const validation = useMemo(() => {
     if (!account) return { label: "Connect wallet", ok: false };
     if (!market.config.originationsEnabled) return { label: "New borrowing is paused", ok: false };
-    if (!prices) return { label: "Prices unavailable", ok: false };
     if (add === 0n && borrowAmount === 0n) return { label: "Enter an amount", ok: false };
     if (balance !== undefined && add > balance)
       return { label: `Not enough ${market.symbol}`, ok: false };
     if (projectedCollateral === 0n) return { label: `Add ${market.symbol} first`, ok: false };
+    // Without a price only a deposit can go through; the limit can't be computed.
+    if (!prices && borrowAmount > 0n) return { label: "Prices unavailable", ok: false };
     if (borrowAmount > limit) return { label: "Over your limit", ok: false };
     if (isNewLoan && borrowAmount === 0n) return { label: "Enter an amount to borrow", ok: false };
     return { label: isNewLoan ? "Review loan" : "Review", ok: true };
@@ -235,7 +236,14 @@ export function BorrowForm({
             </span>
           )}
         </div>
-        {over > 0n && (
+        {!prices && (
+          <p className="text-sm text-yellow">
+            {isNewLoan
+              ? "OHM's price is unavailable right now, so new loans are paused."
+              : "OHM's price is unavailable right now, so borrowing more is paused. You can still add collateral and repay."}
+          </p>
+        )}
+        {prices && over > 0n && (
           <p className="text-sm text-red">
             That's {formatOhm(over)} OHM over your limit. Add collateral or borrow less.
           </p>

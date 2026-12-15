@@ -195,15 +195,29 @@ export const CONTRACTS: ContractAddresses = {
   },
 
   // ── Burner Loans ─────────────────────────────────────
-  // Not deployed yet (olympus-v3 feat/burner-loans). For local fork testing, set
-  // VITE_CONTRACT_OVERRIDES in a dev build (see scripts/fork-testing.md).
-  [ContractName.BURNER_LOANS_CORE]: {},
-  [ContractName.BURNER_LOANS_COLLATERAL]: {},
-  [ContractName.BURNER_LOANS_DEBT]: {},
-  [ContractName.BURNER_LOANS_LENS]: {},
-  [ContractName.BURNER_LOANS_CONFIG]: {},
-  [ContractName.BURNER_LOANS_INVENTORY]: {},
-  [ContractName.BURNER_LOANS_RISK]: {},
+  // Sepolia from olympus-v3 PR #380 (src/scripts/env.json). Mainnet isn't deployed yet; for local
+  // fork testing, set VITE_CONTRACT_OVERRIDES in a dev build (see scripts/fork-testing.md).
+  [ContractName.BURNER_LOANS_CORE]: {
+    [sepolia.id]: "0xAF11C130A234331a8FE249D02eA2cee0a5c29DAF",
+  },
+  [ContractName.BURNER_LOANS_COLLATERAL]: {
+    [sepolia.id]: "0xcD613B9689659a575B09fDcE94B2D69e5cB6C6e3",
+  },
+  [ContractName.BURNER_LOANS_DEBT]: {
+    [sepolia.id]: "0x0cC87D3a68ccE62274FD3BE70dF89f9Ae5A76655",
+  },
+  [ContractName.BURNER_LOANS_LENS]: {
+    [sepolia.id]: "0x60Ee7722ecE45871384416A99E4D3ED726d68C60",
+  },
+  [ContractName.BURNER_LOANS_CONFIG]: {
+    [sepolia.id]: "0x0cD26fd28bbCDa9d697912c96A24DE5b9421F81d",
+  },
+  [ContractName.BURNER_LOANS_INVENTORY]: {
+    [sepolia.id]: "0xBEf803ea1b0a4502608fA7dCC618fff4bB985361",
+  },
+  [ContractName.BURNER_LOANS_RISK]: {
+    [sepolia.id]: "0x6B62bAd479643b998CF41D1B0aa6568F73A18215",
+  },
 
   // ── Governance ───────────────────────────────────────
   [ContractName.GOVERNOR_BRAVO]: {

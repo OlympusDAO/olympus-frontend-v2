@@ -60,10 +60,10 @@ const ohmContractsGuard = (el: React.ReactNode) => (
   </ChainGuard>
 );
 
-// Burner Loans reads and writes mainnet contracts only (not yet deployed; fork via
+// Burner Loans is deployed on Sepolia; mainnet addresses are empty until launch (fork via
 // VITE_CONTRACT_OVERRIDES in dev). Metrics reads chain state too, so both are guarded.
 const burnerLoansGuard = (el: React.ReactNode) => (
-  <ChainGuard supportedChains={MAINNET_ONLY} featureName="Burner Loans">
+  <ChainGuard supportedChains={MAINNET_AND_SEPOLIA} featureName="Burner Loans">
     {el}
   </ChainGuard>
 );
