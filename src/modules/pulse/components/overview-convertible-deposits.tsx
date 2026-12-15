@@ -35,7 +35,7 @@ export function OverviewConvertibleDeposits() {
   const statusColor = cdUnavailable ? "yellow" : isMarketActive ? "green" : "yellow";
 
   return (
-    <Card className="p-5">
+    <Card className="flex flex-col p-5">
       {/* Header */}
       <div className=" flex items-center justify-between">
         <TooltipInfo title="Convertible Deposits allow users to deposit stablecoins and lock in an OHM conversion price.">
@@ -101,7 +101,7 @@ export function OverviewConvertibleDeposits() {
         )}
       </div>
 
-      <div className="mt-4">
+      <div className="mt-auto pt-4">
         <Button
           variant="secondary"
           size="md"

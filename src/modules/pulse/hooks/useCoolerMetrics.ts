@@ -1,3 +1,4 @@
+import { publicMetricQuery } from "@/lib/hooks/liveness/publicMetricQuery";
 import { useQuery } from "@tanstack/react-query";
 import { getCoolerLiveness } from "@/generated/indexer";
 
@@ -15,8 +16,7 @@ const DEFAULT_INTEREST_RATE = 0.5;
 
 export function useCoolerMetrics() {
   return useQuery<CoolerMetrics>({
-    queryKey: ["coolerMetrics"],
-    queryFn: async () => {
+    ...publicMetricQuery(["coolerMetrics"], 30_000, async () => {
       // One request. The route exists for this poll: the latest clearinghouse
       // snapshots and MonoCooler global state together, rather than a
       // hand-assembled document fetching both and de-duplicating client-side.
@@ -61,8 +61,7 @@ export function useCoolerMetrics() {
         monoDebt,
         interestRate,
       };
-    },
-    staleTime: 30_000,
+    }),
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
