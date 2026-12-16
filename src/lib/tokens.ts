@@ -25,6 +25,7 @@ export type TokenInfo = {
 
 export enum TokenName {
   USDS = "USDS",
+  USDE = "USDE",
   OHM = "OHM",
   SOHM = "SOHM",
   GOHM = "GOHM",
@@ -42,6 +43,16 @@ export const TOKENS: Record<TokenName, TokenInfo> = {
     symbol: "USDS",
     decimals: 18,
     icon: "USDSColorTokenIcon",
+  },
+  USDE: {
+    addresses: {
+      [mainnet.id]: "0x4c9EDD5852cd905f086C759E8383e09bff1E68B3",
+      // testUSDe, the Burner Loans test collateral on Sepolia
+      [sepolia.id]: "0x843B30AF18D2589f9FEDC5F204823Eb25a58a9F1",
+    },
+    symbol: "USDe",
+    decimals: 18,
+    icon: "USDeTokenIcon",
   },
   OHM: {
     addresses: {
