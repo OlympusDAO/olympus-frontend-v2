@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BondChartInput } from "@/lib/bonds/chart-model";
 import type { MyBond } from "@/lib/hooks/bonds/useMyBonds";
 import type { ReserveBondMarket } from "@/lib/hooks/bonds/useReserveBondMarkets";
 import { render, screen } from "@/test/test-utils";
@@ -12,6 +13,7 @@ const s = vi.hoisted(() => ({
   markets: [] as unknown[],
   bonds: [] as unknown[],
   last: undefined as unknown,
+  chartInput: undefined as BondChartInput | undefined,
 }));
 
 vi.mock("@/lib/hooks/bonds/useBondChainId", () => ({ useBondChainId: () => s.chainId }));
@@ -53,7 +55,10 @@ vi.mock("@/modules/ohm/components/bonds/bond-purchase-card", () => ({
   BondPurchaseCard: () => <div data-testid="purchase-card" />,
 }));
 vi.mock("@/modules/ohm/components/bonds/bond-price-chart", () => ({
-  BondPriceChart: () => <div data-testid="price-chart" />,
+  BondPriceChart: ({ input }: { input: BondChartInput }) => {
+    s.chartInput = input;
+    return <div data-testid="price-chart" />;
+  },
 }));
 
 const market = {
@@ -94,7 +99,14 @@ describe("BondsPage", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.UTC(2026, 11, 8, 20, 40));
-    Object.assign(s, { chainId: 1, address: undefined, markets: [], bonds: [], last: undefined });
+    Object.assign(s, {
+      chainId: 1,
+      address: undefined,
+      markets: [],
+      bonds: [],
+      last: undefined,
+      chartInput: undefined,
+    });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -150,6 +162,38 @@ describe("BondsPage", () => {
     render(<BondsPage />);
     expect(screen.getByTestId("purchase-card")).toBeInTheDocument();
     expect(screen.queryByText("Purchases in this market")).not.toBeInTheDocument();
+  });
+
+  describe("without the indexer", () => {
+    // Opened 30.00 at 09:00 with a 3-day decay; read 11h40m later
+    const DECAY = 259_200;
+    const unindexed = (lastDecaySec: number, soldOhm: number) => {
+      const share = (DECAY - (day(8, 20, 40) - lastDecaySec)) / DECAY;
+      return {
+        ...market,
+        price: 28.5,
+        priceUnclamped: 30 * share,
+        floor: 28.5,
+        soldOhm,
+        decay: { lastDecaySec, lengthSec: DECAY },
+      };
+    };
+
+    it("works out the opening price from the chain", () => {
+      s.chainId = 11155111;
+      s.markets = [unindexed(day(8, 9), 0)];
+      render(<BondsPage />);
+      expect(s.chartInput?.openPrice).toBeCloseTo(30, 6);
+      expect(s.chartInput?.historyFromSec).toBeUndefined();
+    });
+
+    it("starts the history at the last purchase once someone has bought", () => {
+      s.chainId = 11155111;
+      s.markets = [unindexed(day(8, 15), 12)];
+      render(<BondsPage />);
+      expect(s.chartInput?.openPrice).toBeCloseTo(30, 6);
+      expect(s.chartInput?.historyFromSec).toBe(day(8, 15));
+    });
   });
 
   it("flips to the closed state when the market ends while open", () => {

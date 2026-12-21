@@ -1,6 +1,6 @@
 import { fireEvent } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { sampleInput } from "@/lib/bonds/__tests__/chart-model.fixtures";
+import { sampleInput, WEEK_OPEN, weekInput } from "@/lib/bonds/__tests__/chart-model.fixtures";
 import { render, screen } from "@/test/test-utils";
 import { BondPriceChart } from "../bond-price-chart";
 
@@ -58,5 +58,46 @@ describe("BondPriceChart", () => {
     };
     render(<BondPriceChart input={input} quoteSymbol="USDe" />);
     expect(screen.getByText(/On the floor for/)).toBeInTheDocument();
+  });
+
+  describe("a week-long market", () => {
+    it("keeps axis labels apart and gives most of the width to what has happened", () => {
+      const { container } = render(<BondPriceChart input={weekInput()} quoteSymbol="testUSDe" />);
+      const xs = [...container.querySelectorAll("[data-xtick]")]
+        .map((el) => Number(el.getAttribute("x")))
+        .sort((a, b) => a - b);
+      expect(xs.length).toBeGreaterThan(3);
+      for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(48);
+      const now = screen.getByText(/^Now /);
+      expect(Number(now.getAttribute("x")) / 720).toBeGreaterThan(0.55);
+      expect(screen.queryByText(/^Close/)).not.toBeInTheDocument();
+    });
+
+    it("keeps the floor pill off the now marker and the discount bracket", () => {
+      const { container } = render(<BondPriceChart input={weekInput()} quoteSymbol="testUSDe" />);
+      const pill = container.querySelector("[data-floor-pill]");
+      const left = Number(/translate\(([\d.]+)/.exec(pill?.getAttribute("transform") ?? "")?.[1]);
+      const right = left + Number(pill?.querySelector("rect")?.getAttribute("width"));
+      // 720px default width: now sits 1/1.45 of the way along the 648px plot, its bracket 16px right
+      const nowX = 52 + 648 / 1.45;
+      expect(right < nowX - 6 || left > nowX + 16 + 4).toBe(true);
+    });
+
+    it("says when the price reached the floor", () => {
+      render(<BondPriceChart input={weekInput()} quoteSymbol="testUSDe" />);
+      expect(screen.getByText(/on the floor since 09:31 UTC/)).toBeInTheDocument();
+    });
+
+    it("scales sales to the window it shows", () => {
+      render(<BondPriceChart input={weekInput()} quoteSymbol="testUSDe" />);
+      expect(screen.getByText(/of 100 OHM$/)).toBeInTheDocument();
+    });
+
+    it("has no price to show before an unindexed last purchase", () => {
+      const input = { ...weekInput(), historyFromSec: WEEK_OPEN + 6 * 3600, soldOhm: 5 };
+      render(<BondPriceChart input={input} quoteSymbol="testUSDe" />);
+      fireEvent.mouseMove(chart(), { clientX: 60 });
+      expect(screen.getByText("Not indexed")).toBeInTheDocument();
+    });
   });
 });

@@ -100,3 +100,30 @@ describe("buildBondChartModel", () => {
     expect(hi).toBeGreaterThan(22.44);
   });
 });
+
+describe("buildBondChartModel without purchase history", () => {
+  // Sold 40 OHM before 9h, but the purchases themselves aren't indexed on this network
+  const input = {
+    ...sampleInput("bare"),
+    purchases: [],
+    openPrice: 22.05,
+    historyFromSec: 9 * H,
+    soldOhm: 40,
+  };
+
+  it("starts the bond line at the last purchase", () => {
+    const m = buildBondChartModel(input);
+    expect(m.bondPath[0]).toEqual({ t: 9 * H, p: 22.05 });
+  });
+
+  it("counts earlier sales at the last purchase, not now", () => {
+    const m = buildBondChartModel(input);
+    expect(m.sold.at(-1)).toEqual({ t: 9 * H, cumOhm: 40 });
+  });
+
+  it("has no bond price to show before the last purchase", () => {
+    const m = buildBondChartModel(input);
+    expect(m.hoverAt(4 * H)).toMatchObject({ kind: "past", bond: undefined });
+    expect(m.hoverAt(10 * H)).toMatchObject({ kind: "past", soldOhm: 40 });
+  });
+});

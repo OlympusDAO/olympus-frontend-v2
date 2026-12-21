@@ -39,3 +39,24 @@ export function sampleInput(scenario: "live" | "premium" | "bare" = "live"): Bon
     currentDebtOhm: 1000,
   };
 }
+
+/** Sepolia market 1 as read on Dec 21 at 14:52 UTC: a week long, on the floor, nothing sold. */
+export const WEEK_OPEN = Date.UTC(2026, 11, 21, 5, 54, 36) / 1000;
+export function weekInput(): BondChartInput {
+  const nowSec = WEEK_OPEN + 32_244;
+  return {
+    openSec: WEEK_OPEN,
+    closeSec: WEEK_OPEN + 611_916,
+    nowSec,
+    openPrice: 30.0086,
+    floor: 28.5013,
+    bondNow: 28.5013,
+    bondNowUnclamped: 30.0086 * (1 - 32_244 / 259_200),
+    spotNow: 30.0086,
+    purchases: [],
+    decay: { lastDecaySec: WEEK_OPEN, lengthSec: 259_200 },
+    capacityOhm: 100,
+    soldOhm: 0,
+    currentDebtOhm: 42.36,
+  };
+}

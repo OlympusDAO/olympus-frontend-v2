@@ -7,6 +7,7 @@ import {
   formatUtc,
   minAmountOut,
   priceAfterPurchase,
+  priceAtLastDecay,
   projectBondPrice,
   recentClaimDates,
   scaleMarketPrice,
@@ -145,5 +146,24 @@ describe("recentClaimDates", () => {
   it("includes the claim date of a purchase made now", () => {
     const now = Date.UTC(2026, 11, 20, 15, 30) / 1000;
     expect(recentClaimDates(now, 30, 8)).toContain(claimDate(now, 691_200));
+  });
+});
+
+describe("priceAtLastDecay", () => {
+  // Sepolia market 1: opened at 30.0086 with a 3-day decay, read 8h57m in
+  const live = {
+    nowSec: 1_797_864_720,
+    priceNow: 30.0086 * (1 - 32_244 / 259_200),
+    lastDecaySec: 1_797_832_476,
+    decayLengthSec: 259_200,
+    floor: 28.5013,
+  };
+
+  it("undoes the decay since the last purchase, or since open", () => {
+    expect(priceAtLastDecay(live)).toBeCloseTo(30.0086, 6);
+  });
+
+  it("is undefined once the debt has fully decayed", () => {
+    expect(priceAtLastDecay({ ...live, nowSec: live.lastDecaySec + 259_200 })).toBeUndefined();
   });
 });

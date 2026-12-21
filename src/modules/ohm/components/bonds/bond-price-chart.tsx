@@ -8,14 +8,13 @@ import {
 } from "@/lib/bonds/chart-model";
 import { fmt, fmtDuration, fmtPct } from "@/lib/bonds/format";
 import { formatUtc } from "@/lib/bonds/bond-math";
+import { chartViewEnd, timeTicks } from "@/lib/bonds/chart-axis";
 import { useElementWidth } from "@/lib/hooks/useElementWidth";
 import { cn } from "@/lib/utils";
 import { BondPaceStrip } from "./bond-pace-strip";
 
 const SAND = "var(--brand-sand-1000)";
 const SPOT = "var(--blue)";
-const DAY = 86_400;
-const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
 /** A round tick step (1, 2, 2.5 or 5 × 10^n) giving about `count` ticks across `span`. */
 function niceStep(span: number, count: number) {
@@ -64,7 +63,10 @@ export function BondPriceChart({
   const plotW = width - PL - PR;
   const height = PT + plotH + PB;
   const { openSec, closeSec, nowSec, floor, bondNow, spotNow } = input;
-  const span = Math.max(1, closeSec - openSec);
+  // Long markets show open to a little past now; short ones open to close.
+  const viewEnd = chartViewEnd({ openSec, closeSec, nowSec, floorHitSec: model.floorHitSec });
+  const showsClose = viewEnd >= closeSec;
+  const span = Math.max(1, viewEnd - openSec);
   const [yMin, yMax] = model.yDomain;
 
   const x = (t: number) => PL + ((t - openSec) / span) * plotW;
@@ -82,13 +84,26 @@ export function BondPriceChart({
   const yStep = niceStep(yMax - yMin, 4);
   const yTicks: number[] = [];
   for (let v = Math.ceil(yMin / yStep) * yStep; v <= yMax; v += yStep) yTicks.push(v);
-  const hourStep = (compact ? 8 : 4) * 3600;
-  const xTicks: number[] = [];
-  for (let t = Math.ceil(openSec / hourStep) * hourStep; t < closeSec; t += hourStep) {
-    if (Math.abs(x(t) - nowX) > 46 && endX - x(t) > (compact ? 40 : 70)) xTicks.push(t);
-  }
-  const midnights: number[] = [];
-  for (let t = Math.ceil((openSec + 1) / DAY) * DAY; t < closeSec; t += DAY) midnights.push(t);
+  // Label widths at 11px: about 6.2px a character.
+  const nowLabel = `Now ${hhmm(nowSec)}`;
+  const nowHalf = (nowLabel.length * 6.2) / 2;
+  const nowAnchor = nowX - nowHalf < 2 ? "start" : nowX + nowHalf > width - 2 ? "end" : "middle";
+  const nowLeft =
+    nowAnchor === "start" ? nowX : nowAnchor === "end" ? nowX - 2 * nowHalf : nowX - nowHalf;
+  const nowRight = nowLeft + 2 * nowHalf;
+  const closeLabel = compact ? "Close" : `Close ${hhmm(closeSec)}`;
+  const closeLeft = endX - closeLabel.length * 6.2;
+  const showCloseLabel = showsClose && closeLeft - 8 > nowRight;
+  const allTicks = timeTicks(openSec, viewEnd, plotW, compact ? 48 : 56);
+  const xTicks = allTicks.filter((tk) => {
+    const half = (tk.label.length * 6.2) / 2;
+    const l = x(tk.t) - half;
+    const r = x(tk.t) + half;
+    if (l < 2 || r > width - 2) return false;
+    if (r > nowLeft - 6 && l < nowRight + 6) return false;
+    return !(showCloseLabel && r > closeLeft - 8);
+  });
+  const dayLines = allTicks.filter((tk) => tk.day && tk.t > openSec && tk.t < viewEnd);
 
   // ── Zones ────────────────────────────────────────────
   const zones = model.zones.map((z) => ({
@@ -146,11 +161,15 @@ export function BondPriceChart({
     ? `Floor ${fmt(floor, 2)}`
     : `Floor ${fmt(floor, 2)} · the lowest it can go`;
   const pillW = Math.round(pillLabel.length * 6.1 + 20);
+  // Right edge by default; left of now when that would land on the now marker or its bracket.
+  const pillRightX = endX - pillW - 6;
+  const pillClear = pillRightX > discX + 4 || pillRightX + pillW < nowX - 6;
+  const pillX = pillClear ? Math.max(PL + 4, pillRightX) : Math.max(PL + 4, nowX - 14 - pillW);
 
   // ── Hover ────────────────────────────────────────────
   const hover: BondChartHover | undefined =
     hoverX !== undefined ? model.hoverAt(tAt(Math.min(endX, Math.max(PL, hoverX)))) : undefined;
-  let hov: { x: number; y: number; title: string; rows: TipRow[] } | undefined;
+  let hov: { x: number; y?: number; title: string; rows: TipRow[] } | undefined;
   if (hover?.kind === "purchase") {
     const p = hover.purchase;
     const d = p.spot !== undefined && p.spot > 0 ? 1 - p.pricePaid / p.spot : undefined;
@@ -175,16 +194,26 @@ export function BondPriceChart({
           : []),
       ],
     };
-  } else if (hover) {
-    const d = hover.discount;
+  } else if (hover?.kind === "past" && hover.bond === undefined) {
     hov = {
       x: x(hover.t),
-      y: y(hover.bond),
+      title: formatUtc(hover.t),
+      rows: [
+        { k: "Bond price", v: "Not indexed" },
+        { k: "Sold by the last purchase", v: `${fmt(hover.soldOhm, 1)} OHM` },
+      ],
+    };
+  } else if (hover) {
+    const d = hover.discount;
+    const bond = hover.bond ?? bondNow;
+    hov = {
+      x: x(hover.t),
+      y: y(bond),
       title: `${formatUtc(hover.t)}${hover.kind === "projected" ? " · projected" : ""}`,
       rows:
         hover.kind === "past"
           ? [
-              { k: "Bond price", v: `${fmt(hover.bond, 2)} ${quoteSymbol}`, color: SAND },
+              { k: "Bond price", v: `${fmt(bond, 2)} ${quoteSymbol}`, color: SAND },
               ...(hover.spot !== undefined
                 ? [{ k: "Spot", v: `${fmt(hover.spot, 2)} ${quoteSymbol}` }]
                 : []),
@@ -194,7 +223,7 @@ export function BondPriceChart({
               { k: "Sold so far", v: `${fmt(hover.soldOhm, 1)} OHM` },
             ]
           : [
-              { k: "Bond price", v: `${fmt(hover.bond, 2)} ${quoteSymbol}`, color: SAND },
+              { k: "Bond price", v: `${fmt(bond, 2)} ${quoteSymbol}`, color: SAND },
               ...(d !== undefined
                 ? [
                     {
@@ -226,7 +255,7 @@ export function BondPriceChart({
   const lastPurchase = input.purchases[input.purchases.length - 1];
   let caption: string;
   if (model.onFloorSinceSec !== undefined) {
-    const idle = nowSec - (lastPurchase?.timeSec ?? openSec);
+    const idle = nowSec - (lastPurchase?.timeSec ?? input.historyFromSec ?? openSec);
     caption = `Nobody has bought for ${fmtDuration(idle)}, so the price has sat on the floor since ${hhmm(model.onFloorSinceSec)} UTC.${
       disc !== undefined && disc >= 0
         ? ` That's the deepest discount this market offers: ${fmtPct(disc)} under spot right now.`
@@ -400,37 +429,43 @@ export function BondPriceChart({
               </text>
             </g>
           ))}
-          {xTicks.map((t) => (
+          {dayLines.map((tk) => (
+            <line
+              key={`d${tk.t}`}
+              x1={x(tk.t)}
+              x2={x(tk.t)}
+              y1={PT}
+              y2={baseY}
+              stroke="var(--border-a10)"
+            />
+          ))}
+          {xTicks.map((tk) => (
             <text
-              key={`x${t}`}
-              x={x(t)}
+              key={`x${tk.t}`}
+              data-xtick
+              x={x(tk.t)}
               y={baseY + 18}
               textAnchor="middle"
-              className="fill-[var(--text-secondary)] text-[11px]"
+              className={cn(
+                "text-[11px]",
+                tk.day
+                  ? "fill-[var(--text-primary)] font-semibold"
+                  : "fill-[var(--text-secondary)]",
+              )}
             >
-              {hhmm(t)}
+              {tk.label}
             </text>
           ))}
-          <text
-            x={endX}
-            y={baseY + 18}
-            textAnchor="end"
-            className="fill-[var(--text-secondary)] text-[11px]"
-          >
-            {compact ? "Close" : `Close ${hhmm(closeSec)}`}
-          </text>
-          {midnights.map((t) => (
-            <g key={`m${t}`}>
-              <line x1={x(t)} x2={x(t)} y1={PT} y2={baseY} stroke="var(--border-a10)" />
-              <text
-                x={x(t) + 6}
-                y={baseY - 8}
-                className={cn("fill-[var(--text-secondary)]", sectionLabel)}
-              >
-                {`${MONTHS[new Date(t * 1000).getUTCMonth()]} ${new Date(t * 1000).getUTCDate()}`}
-              </text>
-            </g>
-          ))}
+          {showCloseLabel && (
+            <text
+              x={endX}
+              y={baseY + 18}
+              textAnchor="end"
+              className="fill-[var(--text-secondary)] text-[11px]"
+            >
+              {closeLabel}
+            </text>
+          )}
 
           {/* Regime labels */}
           {!compact && (
@@ -533,7 +568,7 @@ export function BondPriceChart({
           })}
 
           {/* Floor pill */}
-          <g transform={`translate(${Math.max(PL + 4, endX - pillW - 6)} ${y(floor) - 30})`}>
+          <g data-floor-pill transform={`translate(${pillX} ${y(floor) - 30})`}>
             <rect
               width={pillW}
               height="22"
@@ -582,10 +617,10 @@ export function BondPriceChart({
           <text
             x={nowX}
             y={baseY + 18}
-            textAnchor="middle"
+            textAnchor={nowAnchor}
             className="fill-[var(--brand-sand-1000)] text-[11px] font-semibold"
           >
-            Now {hhmm(nowSec)}
+            {nowLabel}
           </text>
 
           {ghostTo !== undefined && (
@@ -660,15 +695,19 @@ export function BondPriceChart({
                 stroke="var(--text-primary)"
                 strokeOpacity="0.5"
               />
-              <circle
-                cx={hov.x}
-                cy={hov.y}
-                r="9"
-                fill="none"
-                stroke="var(--text-primary)"
-                strokeOpacity="0.5"
-              />
-              <circle cx={hov.x} cy={hov.y} r="4" fill="var(--text-primary)" />
+              {hov.y !== undefined && (
+                <>
+                  <circle
+                    cx={hov.x}
+                    cy={hov.y}
+                    r="9"
+                    fill="none"
+                    stroke="var(--text-primary)"
+                    strokeOpacity="0.5"
+                  />
+                  <circle cx={hov.x} cy={hov.y} r="4" fill="var(--text-primary)" />
+                </>
+              )}
             </g>
           )}
         </svg>
@@ -693,6 +732,11 @@ export function BondPriceChart({
         <BondPaceStrip
           model={model}
           capacityOhm={input.capacityOhm}
+          paceEndOhm={
+            showsClose
+              ? input.capacityOhm
+              : (input.capacityOhm * (viewEnd - openSec)) / Math.max(1, closeSec - openSec)
+          }
           x={x}
           padLeft={PL}
           endX={endX}

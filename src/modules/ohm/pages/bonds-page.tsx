@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import { Skeleton } from "@/components/ui/skeleton";
+import { priceAtLastDecay } from "@/lib/bonds/bond-math";
 import { hasBondIndexer } from "@/lib/bonds/chain";
 import type { BondChartInput } from "@/lib/bonds/chart-model";
 import { parseDecimal } from "@/lib/indexer/rows";
@@ -42,14 +43,29 @@ function LiveMarket({
   const row = rows.find((r) => r.marketId === String(market.id));
   const nowSec = Math.min(Date.now() / 1000, market.concludesSec);
   // biome-ignore lint/correctness/useExhaustiveDependencies: nowSec moves every render; the 12s market refetch redraws the chart
-  const input = useMemo<BondChartInput>(
-    () => ({
+  const input = useMemo<BondChartInput>(() => {
+    // Without the indexer, the chain still prices the market at lastDecay: at open, or at the last purchase.
+    const fromChain =
+      row || purchases.length > 0
+        ? undefined
+        : priceAtLastDecay({
+            nowSec,
+            priceNow: market.priceUnclamped,
+            lastDecaySec: market.decay.lastDecaySec,
+            decayLengthSec: market.decay.lengthSec,
+            floor: market.floor,
+          });
+    return {
       openSec: market.startSec,
       closeSec: market.concludesSec,
       nowSec,
       openPrice: row
         ? parseDecimal(row.initialPriceInQuoteToken)
-        : (purchases[0]?.pricePaid ?? market.price),
+        : (purchases[0]?.pricePaid ?? fromChain ?? market.price),
+      historyFromSec:
+        fromChain !== undefined && market.decay.lastDecaySec > market.startSec
+          ? market.decay.lastDecaySec
+          : undefined,
       floor: market.floor,
       bondNow: market.price,
       bondNowUnclamped: market.priceUnclamped,
@@ -59,22 +75,21 @@ function LiveMarket({
       capacityOhm: market.capacityOhm + market.soldOhm,
       soldOhm: market.soldOhm,
       currentDebtOhm: market.currentDebtOhm,
-    }),
-    [market, row, purchases, spot],
-  );
+    };
+  }, [market, row, purchases, spot]);
 
   return (
     <>
       <BondMarketHeader market={market} markets={markets} spot={spot} onSelect={onSelect} />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="order-2 min-w-0 lg:order-1">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="order-2 min-w-0 xl:order-1">
           <BondPriceChart
             input={input}
             quoteSymbol={market.quoteToken.symbol}
             previewPayoutOhm={previewOhm}
           />
         </div>
-        <div className="order-1 lg:order-2">
+        <div className="order-1 xl:order-2">
           <BondPurchaseCard market={market} spot={spot} onAmountChange={setPreviewOhm} />
         </div>
       </div>

@@ -16,7 +16,13 @@ export type BondChartInput = {
   openSec: number;
   closeSec: number;
   nowSec: number;
+  /** Price where the drawn history starts: at open, or at historyFromSec. */
   openPrice: number;
+  /**
+   * When purchases aren't indexed, the history starts at the last purchase
+   * (lastDecay), the earliest point the chain can still price.
+   */
+  historyFromSec?: number;
   floor: number;
   /** Price a buyer pays now (marketPrice, floored). */
   bondNow: number;
@@ -43,7 +49,8 @@ export type BondChartHover =
   | {
       kind: "past" | "projected";
       t: number;
-      bond: number;
+      /** Undefined before the drawn history starts. */
+      bond?: number;
       spot?: number;
       discount?: number;
       soldOhm: number;
@@ -89,7 +96,8 @@ export function buildBondChartModel(input: BondChartInput): BondChartModel {
   const onFloor = input.bondNow <= floor;
 
   // ── Bond price so far ────────────────────────────────
-  const bondPath: ChartPoint[] = [{ t: openSec, p: input.openPrice }];
+  const historyFrom = Math.max(openSec, input.historyFromSec ?? openSec);
+  const bondPath: ChartPoint[] = [{ t: historyFrom, p: input.openPrice }];
   for (const p of purchases) {
     bondPath.push({ t: p.timeSec, p: p.pricePaid });
     if (p.priceAfter !== undefined) bondPath.push({ t: p.timeSec, p: p.priceAfter });
@@ -169,7 +177,8 @@ export function buildBondChartModel(input: BondChartInput): BondChartModel {
   }
   if (input.soldOhm !== undefined && input.soldOhm > cum + 1e-9) {
     cum = input.soldOhm;
-    sold.push({ t: nowSec, cumOhm: cum });
+    // Unindexed sales all happened by the last purchase; otherwise the indexer is just behind.
+    sold.push({ t: input.historyFromSec !== undefined ? historyFrom : nowSec, cumOhm: cum });
   }
   const duration = closeSec - openSec;
   const evenPaceNow =
@@ -204,10 +213,12 @@ export function buildBondChartModel(input: BondChartInput): BondChartModel {
     }
     if (nearest) return { kind: "purchase", purchase: nearest };
     if (t <= nowSec) {
+      const soldOhm = t >= historyFrom && input.historyFromSec !== undefined ? cum : soldAt(t);
+      if (t < historyFrom) return { kind: "past", t, bond: undefined, soldOhm };
       const bond = valueAt(bondPath, t) ?? input.bondNow;
       const inSpotRange = spotPath.length > 0 && t >= spotPath[0].t;
       const spot = inSpotRange ? valueAt(spotPath, t) : undefined;
-      return { kind: "past", t, bond, spot, discount: discount(bond, spot), soldOhm: soldAt(t) };
+      return { kind: "past", t, bond, spot, discount: discount(bond, spot), soldOhm };
     }
     const bond = valueAt(projection, t) ?? input.bondNow;
     return {

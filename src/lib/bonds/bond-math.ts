@@ -68,6 +68,16 @@ export function projectBondPrice(args: ProjectionArgs, tSec: number): number {
   return Math.max(args.floor, p);
 }
 
+/**
+ * Price at lastDecay, before any decay: the price right after the last
+ * purchase, or the opening price when nobody has bought. Undefined once the
+ * debt has fully decayed, since nothing is left to scale back up.
+ */
+export function priceAtLastDecay(args: ProjectionArgs): number | undefined {
+  const shareNow = debtShare(args, args.nowSec);
+  return shareNow > 0 ? args.priceNow / shareNow : undefined;
+}
+
 /** When the projection reaches the floor. Now if it's already there. */
 export function floorHitTime(args: ProjectionArgs): number | undefined {
   const { nowSec, priceNow, floor, lastDecaySec, decayLengthSec } = args;

@@ -5,11 +5,13 @@ const SAND = "var(--brand-sand-1000)";
 
 /**
  * Cumulative OHM sold against a straight line from zero to full capacity at
- * close. Behind the line means the price keeps easing down.
+ * close. Behind the line means the price keeps easing down. When the chart
+ * stops short of close, the scale stops at the even pace for its last moment.
  */
 export function BondPaceStrip({
   model,
   capacityOhm,
+  paceEndOhm,
   x,
   padLeft,
   endX,
@@ -21,6 +23,8 @@ export function BondPaceStrip({
 }: {
   model: BondChartModel;
   capacityOhm: number;
+  /** Even-pace OHM at the chart's right edge: full capacity when it reaches close. */
+  paceEndOhm: number;
   x(t: number): number;
   padLeft: number;
   endX: number;
@@ -35,13 +39,15 @@ export function BondPaceStrip({
   const bottom = 22;
   const plotH = height - top - bottom;
   const cap = Math.max(capacityOhm, model.soldNow, 1);
-  const y = (v: number) => top + (1 - v / cap) * plotH;
+  const windowed = paceEndOhm < capacityOhm;
+  const scaleTop = windowed ? Math.min(cap, Math.max(paceEndOhm, model.soldNow * 1.1, 1e-9)) : cap;
+  const y = (v: number) => top + (1 - v / scaleTop) * plotH;
 
   let line = `M${x(model.sold[0].t)} ${y(0)}`;
   for (const s of model.sold.slice(1)) line += `H${x(s.t)}V${y(s.cumOhm)}`;
   line += `H${nowX}`;
   const area = `${line}V${y(0)}H${x(model.sold[0].t)}Z`;
-  const pace = `M${padLeft} ${y(0)}L${endX} ${y(cap)}`;
+  const pace = `M${padLeft} ${y(0)}L${endX} ${y(paceEndOhm)}`;
 
   const gap = model.evenPaceNow - model.soldNow;
   const soldY = y(model.soldNow);
@@ -77,13 +83,15 @@ export function BondPaceStrip({
         OHM sold vs. an even pace
       </text>
       <text x={endX} y="14" textAnchor="end" className="fill-[var(--text-secondary)] text-[11px]">
-        {fmt(cap, 0)} capacity
+        {windowed
+          ? `${fmt(scaleTop, scaleTop < 10 ? 1 : 0)} of ${fmt(cap, 0)} OHM`
+          : `${fmt(cap, 0)} capacity`}
       </text>
       <line
         x1={padLeft}
         x2={endX}
-        y1={y(cap)}
-        y2={y(cap)}
+        y1={y(scaleTop)}
+        y2={y(scaleTop)}
         stroke="var(--border-a10)"
         strokeDasharray="2 4"
       />
@@ -121,6 +129,11 @@ export function BondPaceStrip({
         textAnchor={flip ? "end" : "start"}
         className="text-[11px] font-semibold"
         fill={color}
+        // A halo in the card's color, so the pace line doesn't run through the words
+        stroke="var(--surface-bg-l1)"
+        strokeWidth="4"
+        strokeLinejoin="round"
+        paintOrder="stroke"
       >
         {label}
       </text>
