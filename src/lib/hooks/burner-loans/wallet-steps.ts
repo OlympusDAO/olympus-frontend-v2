@@ -48,6 +48,8 @@ export type WalletStepOptions = {
   signTypedData: (typed: ReturnType<typeof grantTypedData>) => Promise<Hex>;
   /** Shown on the execute step. */
   title?: string;
+  /** Token symbol for approval step titles. */
+  symbolOf?: (token: Address) => string | undefined;
 };
 
 const approveCall = (token: Address, spender: Address, amount: bigint): SequenceCall => ({
@@ -117,7 +119,7 @@ export function toWalletSteps(action: CompositeAction, o: WalletStepOptions): Se
 
   const steps: SequenceStep[] = approvals.map((a) => ({
     key: `approve-${a.token}`,
-    title: "Approve",
+    title: `Approve ${o.symbolOf?.(a.token) ?? "token"}`,
     done: a.covered,
     call: () => approveCall(a.token, o.composites, a.amount),
   }));

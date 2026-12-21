@@ -166,6 +166,7 @@ export function RepayForm({
   const composite = useCompositeSteps({
     action: compositeAction,
     asset: market.asset,
+    symbol: market.symbol,
     open: open && payWith !== "ohm",
     now,
     title: closing

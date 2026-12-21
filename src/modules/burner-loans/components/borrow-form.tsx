@@ -302,6 +302,7 @@ export function BorrowForm({
   const composite = useCompositeSteps({
     action: compositeAction,
     asset: market.asset,
+    symbol: market.symbol,
     open: open && usesComposites,
     now,
     title:
@@ -482,7 +483,7 @@ export function BorrowForm({
                   aria-pressed={p.borrow > 0n && p.borrow === borrowAmount}
                   onClick={() => setBorrowInput(toRoundedInputValue(p.borrow, 9))}
                 >
-                  {p.bps / 10_000}× · health {formatHealth(p.health)}
+                  {`${p.bps / 10_000}× · health ${formatHealth(p.health)}`}
                 </Button>
               ))}
             </div>
@@ -500,7 +501,7 @@ export function BorrowForm({
                 disabled={limit === 0n}
                 onClick={() => setBorrowInput(toRoundedInputValue((limit * BigInt(pct)) / 100n, 9))}
               >
-                {pct}%
+                {`${pct}%`}
               </Button>
             ))}
             {borrowAmount > 0n && limit > 0n && (

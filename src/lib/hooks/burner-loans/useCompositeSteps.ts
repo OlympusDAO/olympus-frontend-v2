@@ -20,9 +20,12 @@ export function useCompositeSteps({
   open,
   now,
   title,
+  symbol,
 }: {
   action?: CompositeAction;
   asset: `0x${string}`;
+  /** The asset's symbol, for the approval step. */
+  symbol?: string;
   open: boolean;
   now: number;
   title?: string;
@@ -45,6 +48,7 @@ export function useCompositeSteps({
       allowances: allowance !== undefined ? { [asset]: allowance } : {},
       now,
       title,
+      symbolOf: (token) => (token.toLowerCase() === asset.toLowerCase() ? symbol : undefined),
       readGrantBase: async () => {
         const [accountEpoch, pairEpoch, context] = await Promise.all([
           readContract(config, {
