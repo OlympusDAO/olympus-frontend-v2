@@ -23,9 +23,7 @@ export type MonoCoolerCalculations = ReturnType<typeof useMonoCoolerCalculations
 export function useMonoCoolerCalculations({ loan, isRepayMode }: UseMonoCoolerCalculationsProps) {
   const { address } = useAccount();
   const { position } = useMonoCoolerPosition();
-
-  const collateralAddress = position?.collateralAddress;
-  const { balance: collateralBalance } = useTokenBalance(collateralAddress, address);
+  const { balance: walletCollateral } = useTokenBalance(position?.collateralAddress, address);
 
   const hourlyInterestRate = position?.interestRateBps
     ? position.interestRateBps / 10000 / 8760
@@ -45,16 +43,31 @@ export function useMonoCoolerCalculations({ loan, isRepayMode }: UseMonoCoolerCa
 
   const currentDebt = loan?.debt ?? ZERO;
 
-  // Max potential borrow amount (includes any new collateral being added)
-  let maxPotentialBorrowAmount = ZERO;
-  if (position?.maxOriginationLtv) {
-    if (loan) {
-      const totalCollateral = loan.collateral + collateralAmount;
-      maxPotentialBorrowAmount = wmul(totalCollateral, position.maxOriginationLtv);
-    } else if (collateralBalance) {
-      maxPotentialBorrowAmount = wmul(collateralBalance, position.maxOriginationLtv);
-    }
+  // Debt keeps accruing between reading it and the borrow being mined, so a
+  // max borrow holds back an hour of interest to avoid reverting.
+  let oneHourInterest = ZERO;
+  if (currentDebt > ZERO && hourlyInterestRate > 0) {
+    const rateWad = parseUnits(hourlyInterestRate.toFixed(18), 18);
+    oneHourInterest = wmul(currentDebt, rateWad);
   }
+
+  // Borrowable on the whole position (existing + new collateral) at `pct`% of the
+  // origination limit, net of existing debt. The collateral auto-fill, the slider, the
+  // borrow validation and the Max button all use this, so they always agree. Existing
+  // debt can sit above the limit (interest accrues while the limit is flat), which
+  // shrinks the room.
+  const borrowableAt = (newCollateral: bigint, pct: number): bigint => {
+    if (!position?.maxOriginationLtv) return ZERO;
+    const totalCollateral = (loan?.collateral ?? ZERO) + newCollateral;
+    const limit = wmul(wmul(totalCollateral, position.maxOriginationLtv), pctToWad(pct));
+    const reserved = currentDebt + (pct >= 100 ? oneHourInterest : ZERO);
+    return limit > reserved ? limit - reserved : ZERO;
+  };
+
+  // Max potential borrow amount (includes any new collateral being added)
+  const maxPotentialBorrowAmount = position?.maxOriginationLtv
+    ? wmul((loan?.collateral ?? ZERO) + collateralAmount, position.maxOriginationLtv)
+    : ZERO;
 
   // Collateral to be released (repay mode only releases proportional to repayment)
   let collateralToBeReleased = ZERO;
@@ -86,12 +99,6 @@ export function useMonoCoolerCalculations({ loan, isRepayMode }: UseMonoCoolerCa
     }
   }
 
-  let oneHourInterest = ZERO;
-  if (currentDebt > ZERO && hourlyInterestRate > 0) {
-    const rateWad = parseUnits(hourlyInterestRate.toFixed(18), 18);
-    oneHourInterest = wmul(currentDebt, rateWad);
-  }
-
   let projectedDebt: bigint;
   if (isRepayMode) {
     projectedDebt = currentDebt > borrowAmount ? currentDebt - borrowAmount : ZERO;
@@ -115,8 +122,12 @@ export function useMonoCoolerCalculations({ loan, isRepayMode }: UseMonoCoolerCa
     projectedCollateral = loan.collateral + collateralAmount;
   }
 
-  const additionalBorrowingAvailable =
-    maxPotentialBorrowAmount > currentDebt ? maxPotentialBorrowAmount - currentDebt : ZERO;
+  // Max borrow for the collateral entered (used to validate the borrow amount).
+  const additionalBorrowingAvailable = borrowableAt(collateralAmount, 100);
+
+  // Max borrow if the whole wallet gOHM balance is added (shown as Available and
+  // applied by the Borrow Max button).
+  const maxBorrowWithWallet = borrowableAt(walletCollateral ?? ZERO, 100);
 
   // Borrow capacity remaining after the pending action (slider-aware in repay).
   const projectedMaxBorrow = position?.maxOriginationLtv
@@ -164,42 +175,27 @@ export function useMonoCoolerCalculations({ loan, isRepayMode }: UseMonoCoolerCa
         return;
       }
 
-      const pctWad = pctToWad(adjustedValue);
-      const maxBorrowAmount = wmul(wmul(totalCollateral, maxLtv), pctWad);
-      const additionalBorrowing =
-        maxBorrowAmount > currentDebt ? maxBorrowAmount - currentDebt : ZERO;
-
-      if (value === 100) {
-        const rateWad = parseUnits(hourlyInterestRate.toFixed(18), 18);
-        const hourInterest = wmul(currentDebt, rateWad);
-        setBorrowAmount(
-          additionalBorrowing > hourInterest ? additionalBorrowing - hourInterest : ZERO,
-        );
-      } else {
-        setBorrowAmount(additionalBorrowing);
-      }
+      setBorrowAmount(borrowableAt(collateralAmount, adjustedValue));
     } else {
       setLtvPercentage(value);
-      const pctWad = pctToWad(value);
-      let newBorrowAmount = wmul(wmul(collateralAmount, maxLtv), pctWad);
-
-      if (value === 100) {
-        const rateWad = parseUnits(hourlyInterestRate.toFixed(18), 18);
-        const hourInterest = wmul(newBorrowAmount, rateWad);
-        newBorrowAmount = newBorrowAmount > hourInterest ? newBorrowAmount - hourInterest : ZERO;
-      }
-
-      setBorrowAmount(newBorrowAmount);
+      setBorrowAmount(borrowableAt(collateralAmount, value));
     }
   };
 
   const handleCollateralChange = (value: bigint) => {
     setCollateralAmount(value);
     if (position?.maxOriginationLtv && !isRepayMode) {
-      const pctWad = pctToWad(ltvPercentage);
-      const newBorrowAmount = wmul(wmul(value, position.maxOriginationLtv), pctWad);
-      setBorrowAmount(newBorrowAmount);
+      setBorrowAmount(borrowableAt(value, ltvPercentage));
     }
+  };
+
+  // Borrow Max: add the whole wallet gOHM balance and borrow the most it supports.
+  const handleMaxBorrow = () => {
+    if (isRepayMode || !position?.maxOriginationLtv) return;
+    const collateral = walletCollateral ?? ZERO;
+    setCollateralAmount(collateral);
+    setLtvPercentage(100);
+    setBorrowAmount(borrowableAt(collateral, 100));
   };
 
   const handleDebtChange = (value: bigint) => {
@@ -245,12 +241,14 @@ export function useMonoCoolerCalculations({ loan, isRepayMode }: UseMonoCoolerCa
     projectedCollateral,
     projectedLiquidationDate,
     additionalBorrowingAvailable,
+    maxBorrowWithWallet,
     remainingBorrowingAvailable,
     isBelowMinDebt,
 
     handleLtvChange,
     handleCollateralChange,
     handleDebtChange,
+    handleMaxBorrow,
     resetState,
   };
 }
