@@ -9,6 +9,7 @@ import { useCoolerMetrics } from "@/modules/pulse/hooks/useCoolerMetrics";
 import { TooltipInfo } from "@/components/ui/tooltip.tsx";
 import { ProtocolDataSource } from "@/modules/pulse/components/protocol-data-source.tsx";
 import { COOLER_APR } from "@/lib/constants";
+import { isMusdepHolding } from "@/modules/pulse/utils/mellow-holdings";
 
 const PERCENT_FORMAT = {
   style: "decimal",
@@ -92,7 +93,7 @@ export function TreasuryAssetsCard() {
     : coolerReceivablesFromReserves;
   const coolerApy = cooler?.interestRate ?? COOLER_APR * 100;
   const musdepValue = (reserves?.holdings ?? [])
-    .filter((h) => h.token.toLowerCase().endsWith("(musdep)"))
+    .filter((h) => isMusdepHolding(h.token))
     .reduce((sum, h) => sum + h.value, 0);
   const susdeValue = reserves?.susdeValue ?? 0;
   const susdeApy = yields?.susdeApy ?? 0;
