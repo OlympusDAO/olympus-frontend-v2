@@ -1,8 +1,8 @@
 import { type Address, formatUnits } from "viem";
-import { mainnet } from "viem/chains";
 import { useReadContract } from "wagmi";
 import PriceV2ABI from "@/abis/PriceV2";
 import { ContractName, getContractAddress } from "@/lib/contracts";
+import { useBondChainId } from "@/lib/hooks/bonds/useBondChainId";
 import { TokenName, getTokenAddress } from "@/lib/tokens";
 
 /** PRICE v1.2 returns prices with 18 decimals. */
@@ -13,14 +13,15 @@ const PRICE_DECIMALS = 18;
  * PRICE can't quote the pair (revert) or returns 0.
  */
 export function useOhmSpotIn(quoteToken?: Address): { spot?: number; isLoading: boolean } {
-  const price = getContractAddress(ContractName.PRICE_V2, mainnet.id);
-  const ohm = getTokenAddress(TokenName.OHM, mainnet.id);
+  const chainId = useBondChainId();
+  const price = getContractAddress(ContractName.PRICE_V2, chainId);
+  const ohm = getTokenAddress(TokenName.OHM, chainId);
   const { data, error, isLoading } = useReadContract({
     address: price,
     abi: PriceV2ABI,
     functionName: "getPriceIn",
     args: ohm && quoteToken ? [ohm, quoteToken] : undefined,
-    chainId: mainnet.id,
+    chainId,
     query: { enabled: !!price && !!ohm && !!quoteToken, refetchInterval: 30_000, retry: 1 },
   });
   const spot =

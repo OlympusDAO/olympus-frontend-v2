@@ -1,13 +1,13 @@
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useEffect, useId, useState } from "react";
 import { formatUnits } from "viem";
-import { mainnet } from "viem/chains";
 import { useAccount } from "wagmi";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { claimDate, discount, formatUtc, minAmountOut } from "@/lib/bonds/bond-math";
 import { fmt, fmtDuration, fmtPct } from "@/lib/bonds/format";
+import { useBondChainId } from "@/lib/hooks/bonds/useBondChainId";
 import { useBondQuote } from "@/lib/hooks/bonds/useBondQuote";
 import { usePurchaseBond } from "@/lib/hooks/bonds/usePurchaseBond";
 import type { ReserveBondMarket } from "@/lib/hooks/bonds/useReserveBondMarkets";
@@ -86,7 +86,8 @@ export function BondPurchaseCard({
   const { address, isConnected } = useAccount();
   const { openConnectModal } = useConnectModal();
   const { symbol, decimals, address: quoteAddress } = market.quoteToken;
-  const { balance } = useTokenBalance(quoteAddress, address, mainnet.id);
+  const chainId = useBondChainId();
+  const { balance } = useTokenBalance(quoteAddress, address, chainId);
   const bond = usePurchaseBond(market);
 
   const [value, setValue] = useState("");
@@ -202,7 +203,7 @@ export function BondPurchaseCard({
               value={
                 <a
                   className="underline underline-offset-2"
-                  href={getBlockExplorerTxUrl(mainnet.id, bond.hash)}
+                  href={getBlockExplorerTxUrl(chainId, bond.hash)}
                   target="_blank"
                   rel="noreferrer"
                 >

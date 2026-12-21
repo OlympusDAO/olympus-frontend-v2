@@ -193,17 +193,22 @@ export const CONTRACTS: ContractAddresses = {
   // PRICE v1.2 (has getPriceIn). `PRICE` above is the older v1 module.
   [ContractName.PRICE_V2]: {
     [mainnet.id]: "0x465cCc69d285415Bce199f855d3A68ea3537F8FE",
+    [sepolia.id]: "0xF489F38BF8d98A5C10a030f8C16624f6764CD27A",
   },
 
   // ── Bond Protocol ───────────────────────────────────
+  // Sepolia runs Olympus's own deployment of the bond contracts, not Bond Protocol's.
   [ContractName.BOND_AGGREGATOR]: {
     [mainnet.id]: "0x007A66A2a13415DB3613C1a4dd1C942A285902d1",
+    [sepolia.id]: "0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4",
   },
   [ContractName.BOND_FIXED_TERM_SDA]: {
     [mainnet.id]: "0x007F7A1cb838A872515c8ebd16bE4b14Ef43a222",
+    [sepolia.id]: "0x8f0D5B3bD97fd8411E8B646436B10d1d6ad82c6C",
   },
   [ContractName.BOND_FIXED_TERM_TELLER]: {
     [mainnet.id]: "0x007F7735baF391e207E3aA380bb53c4Bd9a5Fed6",
+    [sepolia.id]: "0x62f4000464F93F71C03b47b960b45929c21b967D",
   },
 
   // ── Governance ───────────────────────────────────────

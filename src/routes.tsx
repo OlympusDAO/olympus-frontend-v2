@@ -60,7 +60,7 @@ const ohmContractsGuard = (el: React.ReactNode) => (
 );
 
 const bondsGuard = (el: React.ReactNode) => (
-  <ChainGuard supportedChains={MAINNET_ONLY} featureName="Bonds">
+  <ChainGuard supportedChains={MAINNET_AND_SEPOLIA} featureName="Bonds">
     {el}
   </ChainGuard>
 );
@@ -90,7 +90,7 @@ export const router = createHashRouter([
       // - balances: intentionally multi-chain
       // - bridge: intentionally multi-chain
       // - wrap / utility: depend on mainnet/sepolia contracts
-      // - bonds: Bond Protocol reserve bond markets are mainnet only
+      // - bonds: reserve bond markets on mainnet, and on Sepolia in testnet mode
       { path: "ohm/balances", element: <BalancesPage /> },
       { path: "ohm/wrap", element: ohmContractsGuard(<WrapPage />) },
       { path: "ohm/utility", element: ohmContractsGuard(<UtilityPage />) },

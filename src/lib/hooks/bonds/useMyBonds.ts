@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Address, formatUnits } from "viem";
-import { mainnet } from "viem/chains";
 import { useReadContract } from "wagmi";
 import BondFixedTermTellerABI from "@/abis/BondFixedTermTeller";
-import { bondTokenId } from "@/lib/bonds/bond-math";
+import { bondTokenId, recentClaimDates } from "@/lib/bonds/bond-math";
+import { hasBondIndexer } from "@/lib/bonds/chain";
 import { ContractName, getContractAddress } from "@/lib/contracts";
 import {
   fetchReserveMarketRows,
   fetchReservePurchases,
   reserveBondKeys,
 } from "@/lib/hooks/bonds/reserveBondIndexer";
+import { useBondChainId } from "@/lib/hooks/bonds/useBondChainId";
 import { TOKENS, TokenName, getTokenAddress } from "@/lib/tokens";
 
 export type MyBond = {
@@ -22,6 +23,9 @@ export type MyBond = {
 };
 
 const OHM_DECIMALS = TOKENS[TokenName.OHM].decimals;
+/** Without the indexer, check every claim date in this window instead. */
+const UNINDEXED_DAYS_BACK = 90;
+const UNINDEXED_DAYS_AHEAD = 30;
 
 /** Record a claim date from a purchase the indexer may not have yet. */
 export function addPendingBondExpiry(
@@ -43,8 +47,10 @@ export function useMyBonds(address?: Address): {
   refetch(): void;
 } {
   const queryClient = useQueryClient();
-  const teller = getContractAddress(ContractName.BOND_FIXED_TERM_TELLER, mainnet.id);
-  const ohm = getTokenAddress(TokenName.OHM, mainnet.id);
+  const chainId = useBondChainId();
+  const indexed = hasBondIndexer(chainId);
+  const teller = getContractAddress(ContractName.BOND_FIXED_TERM_TELLER, chainId);
+  const ohm = getTokenAddress(TokenName.OHM, chainId);
 
   const expiries = useQuery({
     queryKey: [...reserveBondKeys.markets, "expiries"],
@@ -53,9 +59,13 @@ export function useMyBonds(address?: Address): {
       const purchases = await fetchReservePurchases(markets.map((m) => m.marketId));
       return [...new Set(purchases.map((p) => Math.round(Number(p.expiryTimestamp) / 1000)))];
     },
-    enabled: !!address,
+    enabled: !!address && indexed,
     refetchInterval: 60_000,
   });
+  // Fixed for the session: the window only has to cover bonds bought before it ends.
+  const [unindexedDates] = useState(() =>
+    recentClaimDates(Date.now() / 1000, UNINDEXED_DAYS_BACK, UNINDEXED_DAYS_AHEAD),
+  );
 
   const pending = useQuery<number[]>({
     queryKey: reserveBondKeys.pending(address),
@@ -65,9 +75,10 @@ export function useMyBonds(address?: Address): {
     enabled: !!address,
   });
 
+  const known = indexed ? expiries.data : unindexedDates;
   const allExpiries = useMemo(
-    () => [...new Set([...(expiries.data ?? []), ...(pending.data ?? [])])].sort((a, b) => a - b),
-    [expiries.data, pending.data],
+    () => [...new Set([...(known ?? []), ...(pending.data ?? [])])].sort((a, b) => a - b),
+    [known, pending.data],
   );
   const tokenIds = useMemo(
     () => (ohm ? allExpiries.map((e) => bondTokenId(ohm, e)) : []),
@@ -79,7 +90,7 @@ export function useMyBonds(address?: Address): {
     abi: BondFixedTermTellerABI,
     functionName: "balanceOfBatch",
     args: address ? [tokenIds.map(() => address), tokenIds] : undefined,
-    chainId: mainnet.id,
+    chainId,
     query: { enabled: !!address && !!teller && tokenIds.length > 0, refetchInterval: 30_000 },
   });
 
@@ -115,10 +126,11 @@ export function useMyBonds(address?: Address): {
     bonds,
     claimableOhm: bonds.filter((b) => b.claimable).reduce((s, b) => s + b.amountOhm, 0),
     vestingOhm: bonds.filter((b) => !b.claimable).reduce((s, b) => s + b.amountOhm, 0),
-    isLoading: !!address && (expiries.isLoading || (tokenIds.length > 0 && balances.isLoading)),
+    isLoading:
+      !!address && ((indexed && expiries.isLoading) || (tokenIds.length > 0 && balances.isLoading)),
     addPending,
     refetch: () => {
-      expiries.refetch();
+      if (indexed) expiries.refetch();
       balances.refetch?.();
     },
   };

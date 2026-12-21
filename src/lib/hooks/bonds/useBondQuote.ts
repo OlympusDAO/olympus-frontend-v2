@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { mainnet } from "viem/chains";
 import { useReadContract } from "wagmi";
 import BondAggregatorABI from "@/abis/BondAggregator";
 import { ContractName, getContractAddress } from "@/lib/contracts";
+import { useBondChainId } from "@/lib/hooks/bonds/useBondChainId";
 import type { ReserveBondMarket } from "@/lib/hooks/bonds/useReserveBondMarkets";
 
 const DEBOUNCE_MS = 300;
@@ -21,8 +21,9 @@ export function useBondQuote(
   market?: ReserveBondMarket,
   amountInRaw?: bigint,
 ): { payoutRaw?: bigint; isLoading: boolean } {
-  const aggregator = getContractAddress(ContractName.BOND_AGGREGATOR, mainnet.id);
-  const referrer = getContractAddress(ContractName.DAO_TREASURY, mainnet.id);
+  const chainId = useBondChainId();
+  const aggregator = getContractAddress(ContractName.BOND_AGGREGATOR, chainId);
+  const referrer = getContractAddress(ContractName.DAO_TREASURY, chainId);
   const amount = useDebounced(amountInRaw, DEBOUNCE_MS);
   const enabled = !!aggregator && !!referrer && !!market && amount !== undefined && amount > 0n;
   const { data, isLoading, error } = useReadContract({
@@ -30,7 +31,7 @@ export function useBondQuote(
     abi: BondAggregatorABI,
     functionName: "payoutFor",
     args: enabled && market && referrer ? [amount, market.id, referrer] : undefined,
-    chainId: mainnet.id,
+    chainId,
     query: { enabled, refetchInterval: 12_000 },
   });
   const stale = amount !== amountInRaw;

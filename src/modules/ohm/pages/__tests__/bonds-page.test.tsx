@@ -7,12 +7,14 @@ import { BondsPage } from "../bonds-page";
 const day = (d: number, h = 0, m = 0) => Date.UTC(2026, 11, d, h, m) / 1000;
 
 const s = vi.hoisted(() => ({
+  chainId: 1 as number,
   address: undefined as string | undefined,
   markets: [] as unknown[],
   bonds: [] as unknown[],
   last: undefined as unknown,
 }));
 
+vi.mock("@/lib/hooks/bonds/useBondChainId", () => ({ useBondChainId: () => s.chainId }));
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: s.address, isConnected: !!s.address }),
 }));
@@ -92,7 +94,7 @@ describe("BondsPage", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.UTC(2026, 11, 8, 20, 40));
-    Object.assign(s, { address: undefined, markets: [], bonds: [], last: undefined });
+    Object.assign(s, { chainId: 1, address: undefined, markets: [], bonds: [], last: undefined });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -140,6 +142,14 @@ describe("BondsPage", () => {
     expect(screen.getByTestId("purchase-card")).toBeInTheDocument();
     expect(screen.getByTestId("price-chart")).toBeInTheDocument();
     expect(screen.getByText("Purchases in this market")).toBeInTheDocument();
+  });
+
+  it("leaves out the purchases table on Sepolia, which has no indexer", () => {
+    s.chainId = 11155111;
+    s.markets = [market];
+    render(<BondsPage />);
+    expect(screen.getByTestId("purchase-card")).toBeInTheDocument();
+    expect(screen.queryByText("Purchases in this market")).not.toBeInTheDocument();
   });
 
   it("flips to the closed state when the market ends while open", () => {

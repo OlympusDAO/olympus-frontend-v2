@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { type Address, erc20Abi, formatUnits } from "viem";
-import { mainnet } from "viem/chains";
 import { useReadContract, useReadContracts } from "wagmi";
 import BondAggregatorABI from "@/abis/BondAggregator";
 import BondFixedTermSDAABI from "@/abis/BondFixedTermSDA";
@@ -8,6 +7,7 @@ import BondFixedTermTellerABI from "@/abis/BondFixedTermTeller";
 import { scaleMarketPrice } from "@/lib/bonds/bond-math";
 import { isReserveBondOwner } from "@/lib/bonds/constants";
 import { ContractName, getContractAddress } from "@/lib/contracts";
+import { useBondChainId } from "@/lib/hooks/bonds/useBondChainId";
 import { TOKENS, TokenName, getTokenAddress } from "@/lib/tokens";
 
 export type ReserveBondMarket = {
@@ -37,7 +37,6 @@ export type ReserveBondMarket = {
   feeShare: number;
 };
 
-const CHAIN = mainnet.id;
 const REFRESH_MS = 12_000;
 /** BondBaseTeller.FEE_DECIMALS */
 const FEE_DECIMALS = 1e5;
@@ -64,6 +63,7 @@ export function useReserveBondMarkets(): {
   error?: Error;
   refetch(): void;
 } {
+  const CHAIN = useBondChainId();
   const aggregator = getContractAddress(ContractName.BOND_AGGREGATOR, CHAIN);
   const sda = getContractAddress(ContractName.BOND_FIXED_TERM_SDA, CHAIN);
   const teller = getContractAddress(ContractName.BOND_FIXED_TERM_TELLER, CHAIN);
@@ -109,10 +109,10 @@ export function useReserveBondMarkets(): {
       if (!auctioneer || !market) return [];
       if (auctioneer.toLowerCase() !== sda.toLowerCase()) return [];
       if (market[1].toLowerCase() !== ohm.toLowerCase()) return [];
-      if (!isReserveBondOwner(market[0])) return [];
+      if (!isReserveBondOwner(market[0], CHAIN)) return [];
       return [{ id, market }];
     });
-  }, [ids, stage1.data, sda, ohm]);
+  }, [ids, stage1.data, sda, ohm, CHAIN]);
 
   // Stage 2: everything else we need for each reserve market.
   const PER = 9;

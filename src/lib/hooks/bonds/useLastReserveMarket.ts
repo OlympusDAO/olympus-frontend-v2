@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Address } from "viem";
 import { erc20Abi } from "viem";
-import { mainnet } from "viem/chains";
 import { useReadContract } from "wagmi";
+import { hasBondIndexer } from "@/lib/bonds/chain";
 import {
   type LastReserveMarket,
   fetchReserveMarketRows,
@@ -12,6 +12,7 @@ import {
   summarizeLastMarket,
   toChartPurchase,
 } from "@/lib/hooks/bonds/reserveBondIndexer";
+import { useBondChainId } from "@/lib/hooks/bonds/useBondChainId";
 
 /**
  * The most recently ended reserve bond market, if any has run. Pass the live market ids:
@@ -21,7 +22,9 @@ export function useLastReserveMarket(liveMarketIds: readonly bigint[] = []): {
   market?: LastReserveMarket & { quoteSymbol?: string };
   isLoading: boolean;
 } {
-  const { data, isLoading } = useQuery({
+  const chainId = useBondChainId();
+  const indexed = hasBondIndexer(chainId);
+  const query = useQuery({
     queryKey: [...reserveBondKeys.markets, "last", liveMarketIds.map(String).join(",")],
     queryFn: async () => {
       // Markets run one after another, so the newest one that has ended is the last market.
@@ -42,16 +45,18 @@ export function useLastReserveMarket(liveMarketIds: readonly bigint[] = []): {
       return null;
     },
     staleTime: 60_000,
+    enabled: indexed,
   });
+  const data = indexed ? query.data : undefined;
   const { data: symbol } = useReadContract({
     address: data?.quoteToken,
     abi: erc20Abi,
     functionName: "symbol",
-    chainId: mainnet.id,
+    chainId,
     query: { enabled: !!data?.quoteToken },
   });
   return {
     market: data ? { ...data, quoteSymbol: symbol as string | undefined } : undefined,
-    isLoading,
+    isLoading: indexed && query.isLoading,
   };
 }

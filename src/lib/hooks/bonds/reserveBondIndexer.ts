@@ -19,6 +19,7 @@ export type IndexerBondPurchase = GetBondsPurchases200DataItem & {
 };
 
 const lower = (a: string | undefined) => a?.toLowerCase();
+// The indexer only covers mainnet (see hasBondIndexer).
 const SDA = lower(getContractAddress(ContractName.BOND_FIXED_TERM_SDA, mainnet.id));
 const TELLER = lower(getContractAddress(ContractName.BOND_FIXED_TERM_TELLER, mainnet.id));
 const OHM = lower(getTokenAddress(TokenName.OHM, mainnet.id));
@@ -38,7 +39,9 @@ export async function fetchReserveMarketRows(): Promise<GetBondsMarkets200DataIt
   const { data } = await getBondsMarkets({ order: "desc", limit: MARKETS_LIMIT });
   return data.filter(
     (m) =>
-      lower(m.bondContract) === SDA && lower(m.payoutToken) === OHM && isReserveBondOwner(m.owner),
+      lower(m.bondContract) === SDA &&
+      lower(m.payoutToken) === OHM &&
+      isReserveBondOwner(m.owner, mainnet.id),
   );
 }
 

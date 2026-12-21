@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Abi } from "viem";
-import { mainnet } from "viem/chains";
 import { useAccount, usePublicClient } from "wagmi";
 import BondAggregatorABI from "@/abis/BondAggregator";
 import BondFixedTermSDAABI from "@/abis/BondFixedTermSDA";
@@ -9,6 +8,7 @@ import BondFixedTermTellerABI from "@/abis/BondFixedTermTeller";
 import { claimDate, minAmountOut } from "@/lib/bonds/bond-math";
 import { ContractName, getContractAddress } from "@/lib/contracts";
 import { reserveBondKeys } from "@/lib/hooks/bonds/reserveBondIndexer";
+import { useBondChainId } from "@/lib/hooks/bonds/useBondChainId";
 import { addPendingBondExpiry, type MyBond } from "@/lib/hooks/bonds/useMyBonds";
 import type { ReserveBondMarket } from "@/lib/hooks/bonds/useReserveBondMarkets";
 import { useContractWriteFlow } from "@/lib/hooks/useContractWriteFlow";
@@ -40,8 +40,6 @@ export function bondErrorKind(error: unknown): BondErrorKind {
   return "unknown";
 }
 
-const CHAIN = mainnet.id;
-
 export function usePurchaseBond(market?: ReserveBondMarket): {
   needsApproval(amountRaw: bigint): boolean;
   approve(amountRaw: bigint): void;
@@ -51,6 +49,7 @@ export function usePurchaseBond(market?: ReserveBondMarket): {
   hash?: `0x${string}`;
   reset(): void;
 } {
+  const CHAIN = useBondChainId();
   const queryClient = useQueryClient();
   const { address: account } = useAccount();
   const publicClient = usePublicClient({ chainId: CHAIN });
@@ -192,6 +191,7 @@ export function usePurchaseBond(market?: ReserveBondMarket): {
 }
 
 export function useClaimBonds(): { claim(bonds: MyBond[]): Promise<void>; isPending: boolean } {
+  const CHAIN = useBondChainId();
   const teller = getContractAddress(ContractName.BOND_FIXED_TERM_TELLER, CHAIN);
   const toastConfig = {
     pending: { title: "Claiming OHM...", description: "Waiting for your claim to confirm." },

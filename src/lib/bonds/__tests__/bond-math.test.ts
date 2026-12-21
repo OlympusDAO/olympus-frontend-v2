@@ -8,6 +8,7 @@ import {
   minAmountOut,
   priceAfterPurchase,
   projectBondPrice,
+  recentClaimDates,
   scaleMarketPrice,
 } from "@/lib/bonds/bond-math";
 
@@ -124,5 +125,25 @@ describe("bondTokenId", () => {
     expect(bondTokenId("0x64aa3364F17a4D01c6f1751Fd97C2BD3D7e7f1D5", 1_765_843_200)).toBe(
       43432100719038110549390063494480273701362281110152539903815731481653730598744n,
     );
+  });
+});
+
+describe("recentClaimDates", () => {
+  it("lists every UTC midnight from the days back to the days ahead, oldest first", () => {
+    const now = Date.UTC(2026, 11, 20, 15, 30) / 1000;
+    const dates = recentClaimDates(now, 2, 3);
+    expect(dates.map((s) => new Date(s * 1000).toISOString())).toEqual([
+      "2026-12-18T00:00:00.000Z",
+      "2026-12-19T00:00:00.000Z",
+      "2026-12-20T00:00:00.000Z",
+      "2026-12-21T00:00:00.000Z",
+      "2026-12-22T00:00:00.000Z",
+      "2026-12-23T00:00:00.000Z",
+    ]);
+  });
+
+  it("includes the claim date of a purchase made now", () => {
+    const now = Date.UTC(2026, 11, 20, 15, 30) / 1000;
+    expect(recentClaimDates(now, 30, 8)).toContain(claimDate(now, 691_200));
   });
 });

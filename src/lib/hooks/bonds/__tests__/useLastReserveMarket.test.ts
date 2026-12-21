@@ -5,6 +5,7 @@ import { useLastReserveMarket } from "../useLastReserveMarket";
 
 const s = vi.hoisted(() => ({ fetches: 0 }));
 
+vi.mock("@/lib/hooks/bonds/useBondChainId", () => ({ useBondChainId: () => 1 }));
 vi.mock("wagmi", () => ({ useReadContract: () => ({ data: "USDe" }) }));
 vi.mock("@/lib/hooks/bonds/reserveBondIndexer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../reserveBondIndexer")>()),

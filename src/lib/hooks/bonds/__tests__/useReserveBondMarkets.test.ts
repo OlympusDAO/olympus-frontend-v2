@@ -10,10 +10,19 @@ const STRANGER = "0x000000000000000000000000000000000000dEaD";
 
 type Market = { owner: string; auctioneer: string; payoutToken: string };
 
+const SEPOLIA_SDA = "0x8f0D5B3bD97fd8411E8B646436B10d1d6ad82c6C";
+const SEPOLIA_AGGREGATOR = "0xB801e93b6EDd128Cab823DAb75248f66b47C1Df4";
+const SEPOLIA_OHM = "0x784cA0C006b8651BAB183829A99fA46BeCe50dBc";
+const SEPOLIA_SAFE = "0x9766A436275D62138e65e715167cF850A5d1D8cf";
+
 const chain = vi.hoisted(() => ({
+  id: 1 as number,
   liveIds: [] as bigint[],
   markets: {} as Record<string, Market>,
+  reads: [] as { address?: string; functionName: string; chainId?: number }[],
 }));
+
+vi.mock("@/lib/hooks/bonds/useBondChainId", () => ({ useBondChainId: () => chain.id }));
 
 function call(fn: string, args: readonly unknown[] = []): unknown {
   const id = String(args[0]);
@@ -69,32 +78,37 @@ function call(fn: string, args: readonly unknown[] = []): unknown {
 
 vi.mock("wagmi", () => ({
   useReadContract: (cfg: {
+    address?: string;
     functionName: string;
     args?: unknown[];
+    chainId?: number;
     query?: { enabled?: boolean };
-  }) =>
-    cfg.query?.enabled === false
-      ? { data: undefined, isLoading: false }
-      : { data: call(cfg.functionName, cfg.args), isLoading: false },
+  }) => {
+    if (cfg.query?.enabled === false) return { data: undefined, isLoading: false };
+    chain.reads.push(cfg);
+    return { data: call(cfg.functionName, cfg.args), isLoading: false };
+  },
   useReadContracts: (cfg: {
-    contracts: { functionName: string; args?: unknown[] }[];
+    contracts: { address?: string; functionName: string; args?: unknown[]; chainId?: number }[];
     query?: { enabled?: boolean };
-  }) =>
-    cfg.query?.enabled === false || cfg.contracts.length === 0
-      ? { data: undefined, isLoading: false }
-      : {
-          data: cfg.contracts.map((c) => ({
-            status: "success",
-            result: call(c.functionName, c.args),
-          })),
-          isLoading: false,
-        },
+  }) => {
+    if (cfg.query?.enabled === false || cfg.contracts.length === 0) {
+      return { data: undefined, isLoading: false };
+    }
+    chain.reads.push(...cfg.contracts);
+    return {
+      data: cfg.contracts.map((c) => ({ status: "success", result: call(c.functionName, c.args) })),
+      isLoading: false,
+    };
+  },
 }));
 
 describe("useReserveBondMarkets", () => {
   beforeEach(() => {
+    chain.id = 1;
     chain.liveIds = [];
     chain.markets = {};
+    chain.reads = [];
   });
 
   it("returns no markets when none are live", () => {
@@ -131,5 +145,20 @@ describe("useReserveBondMarkets", () => {
     chain.markets = { "9": { owner: DAO_MS, auctioneer: STRANGER, payoutToken: OHM } };
     const { result } = renderHookWithProviders(() => useReserveBondMarkets());
     expect(result.current.markets).toEqual([]);
+  });
+
+  it("reads the Sepolia deployment on Sepolia and keeps the Sepolia Safe's market", () => {
+    chain.id = 11155111;
+    chain.liveIds = [0n, 1n];
+    chain.markets = {
+      "0": { owner: SEPOLIA_SAFE, auctioneer: SEPOLIA_SDA, payoutToken: SEPOLIA_OHM },
+      "1": { owner: DAO_MS, auctioneer: SEPOLIA_SDA, payoutToken: SEPOLIA_OHM },
+    };
+    const { result } = renderHookWithProviders(() => useReserveBondMarkets());
+    expect(result.current.markets.map((m) => m.id)).toEqual([0n]);
+    expect(chain.reads.find((r) => r.functionName === "liveMarketsFor")?.address).toBe(
+      SEPOLIA_AGGREGATOR,
+    );
+    expect(chain.reads.every((r) => r.chainId === 11155111)).toBe(true);
   });
 });

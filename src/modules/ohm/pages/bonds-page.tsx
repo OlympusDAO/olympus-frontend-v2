@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import { Skeleton } from "@/components/ui/skeleton";
+import { hasBondIndexer } from "@/lib/bonds/chain";
 import type { BondChartInput } from "@/lib/bonds/chart-model";
 import { parseDecimal } from "@/lib/indexer/rows";
+import { useBondChainId } from "@/lib/hooks/bonds/useBondChainId";
 import { useBondPurchases } from "@/lib/hooks/bonds/useBondPurchases";
 import { useLastReserveMarket } from "@/lib/hooks/bonds/useLastReserveMarket";
 import { useMyBonds } from "@/lib/hooks/bonds/useMyBonds";
@@ -34,6 +36,7 @@ function LiveMarket({
   const { spot } = useOhmSpotIn(market.quoteToken.address);
   const { purchases } = useBondPurchases(market.id);
   const { rows } = useReserveMarketRows();
+  const indexed = hasBondIndexer(useBondChainId());
   const [previewOhm, setPreviewOhm] = useState(0);
 
   const row = rows.find((r) => r.marketId === String(market.id));
@@ -76,7 +79,10 @@ function LiveMarket({
         </div>
       </div>
       {myBonds}
-      <BondPurchasesTable purchases={purchases} quoteSymbol={market.quoteToken.symbol} />
+      {/* Purchases come from the indexer, so a chain without one would show none. */}
+      {indexed && (
+        <BondPurchasesTable purchases={purchases} quoteSymbol={market.quoteToken.symbol} />
+      )}
     </>
   );
 }

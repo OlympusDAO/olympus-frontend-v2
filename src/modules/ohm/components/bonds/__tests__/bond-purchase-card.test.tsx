@@ -16,6 +16,7 @@ const s = vi.hoisted(() => ({
   openConnectModal: vi.fn(),
 }));
 
+vi.mock("@/lib/hooks/bonds/useBondChainId", () => ({ useBondChainId: () => 1 }));
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: s.address, isConnected: !!s.address }),
 }));

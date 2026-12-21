@@ -27,6 +27,7 @@ const s = vi.hoisted(() => ({
   receipt: null as null | Promise<{ blockNumber: bigint }>,
 }));
 
+vi.mock("@/lib/hooks/bonds/useBondChainId", () => ({ useBondChainId: () => 1 }));
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: "0x00000000000000000000000000000000000000a1" }),
   usePublicClient: () => ({

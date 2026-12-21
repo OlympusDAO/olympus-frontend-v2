@@ -22,6 +22,18 @@ export function claimDate(nowSec: number, vestingSec: number): number {
   return Math.floor((nowSec + vestingSec) / DAY_SECONDS) * DAY_SECONDS;
 }
 
+/**
+ * Every claim date from `daysBack` days ago to `daysAhead` days out, oldest first. The Teller
+ * rounds expiry down to a UTC midnight, so these are all the dates a bond in that range can have.
+ */
+export function recentClaimDates(nowSec: number, daysBack: number, daysAhead: number): number[] {
+  const today = Math.floor(nowSec / DAY_SECONDS);
+  return Array.from(
+    { length: daysBack + daysAhead + 1 },
+    (_, i) => (today - daysBack + i) * DAY_SECONDS,
+  );
+}
+
 /** Share below spot (negative when the bond costs more than spot). */
 export function discount(bondPrice: number, spot: number | undefined): number | undefined {
   if (spot === undefined || !(spot > 0)) return undefined;
