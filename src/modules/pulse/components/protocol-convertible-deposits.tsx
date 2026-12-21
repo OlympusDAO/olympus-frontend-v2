@@ -83,8 +83,7 @@ export function ProtocolConvertibleDeposits() {
   const ohmPrice = price?.price ?? 0;
   const premiumPct = calcOhmPremiumPct(ohmPrice, backing);
 
-  const latestBid = cd.bids[0];
-  const latestTickPrice = latestBid ? parseFloat(latestBid.tickPriceDecimal) : 0;
+  const { latestTickPrice } = cd;
 
   // Net of principal borrowed back out against pending redemptions: that cash is
   // routinely redeposited as a new position, so the gross figure counts it twice.

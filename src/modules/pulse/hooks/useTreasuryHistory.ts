@@ -1,3 +1,4 @@
+import { publicMetricQuery } from "@/lib/hooks/liveness/publicMetricQuery";
 import { useQuery } from "@tanstack/react-query";
 import { treasurySubgraphClient } from "@/lib/treasury-subgraph-client";
 import { parseEnvioNumber } from "@/lib/utils/envio";
@@ -28,13 +29,12 @@ function downsample(points: TreasuryHistoryPoint[], maxPoints = MAX_CHART_POINTS
 
 export function useTreasuryHistory(days = 7) {
   return useQuery<TreasuryHistoryPoint[]>({
-    queryKey: ["treasuryHistory", "treasury-subgraph", days],
-    queryFn: async () => {
+    ...publicMetricQuery(["treasuryHistory", "treasury-subgraph", days], 300_000, async () => {
       const start = new Date(Date.now() - days * 86_400_000).toISOString().split("T")[0];
       const rows = (
         await treasurySubgraphClient.getDailyMetrics({
           start,
-          autoPaginate: true,
+          autoPaginate: days > 365,
           includeRecords: true,
         })
       ).filter((r) => r.crossChainComplete);
@@ -59,8 +59,7 @@ export function useTreasuryHistory(days = 7) {
       });
 
       return downsample(points);
-    },
-    staleTime: 300_000,
+    }),
     refetchInterval: 600_000,
   });
 }
