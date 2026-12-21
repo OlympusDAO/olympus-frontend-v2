@@ -535,7 +535,7 @@ export function BorrowForm({
         <TokenBigInput
           label={isNewLoan ? "Borrow" : "Borrow more"}
           balanceLabel={
-            mode === "leverage" && maxExposure !== undefined
+            mode === "leverage" && maxExposure !== undefined && limit > 0n
               ? `Up to ${maxExposure.toFixed(1)}× · health 1.00 at the max ·`
               : "Limit"
           }
@@ -548,21 +548,32 @@ export function BorrowForm({
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-secondary-t">Exposure</span>
             <div className="flex flex-wrap items-center gap-2">
-              {exposurePresets.map((p) => (
-                <Button
-                  key={p.bps}
-                  size="xs"
-                  variant="secondary"
-                  disabled={p.borrow === 0n || p.borrow > limit}
-                  aria-pressed={p.borrow > 0n && p.borrow === borrowAmount}
-                  onClick={() => setBorrowInput(toRoundedInputValue(p.borrow, 9))}
-                >
-                  {`${p.bps / 10_000}× · health ${formatHealth(p.health)}`}
-                </Button>
-              ))}
+              {exposurePresets.length > 0
+                ? exposurePresets.map((p) => (
+                    <Button
+                      key={p.bps}
+                      size="xs"
+                      variant="secondary"
+                      disabled={p.borrow === 0n || p.borrow > limit}
+                      aria-pressed={p.borrow > 0n && p.borrow === borrowAmount}
+                      onClick={() => setBorrowInput(toRoundedInputValue(p.borrow, 9))}
+                    >
+                      {`${p.bps / 10_000}× · health ${formatHealth(p.health)}`}
+                    </Button>
+                  ))
+                : // Keep the choices visible while they can't be priced yet.
+                  EXPOSURES.map((bps) => (
+                    <Button key={bps} size="xs" variant="secondary" disabled>
+                      {`${bps / 10_000}×`}
+                    </Button>
+                  ))}
             </div>
             <span className="text-xs text-secondary-t">
-              Presets pick exposure, not a share of the limit: health drops fast near the maximum.
+              {!prices || leverageRate === undefined
+                ? "Exposure options need OHM's price, which is unavailable right now."
+                : equity === 0n
+                  ? "Enter a deposit to see the health at each exposure."
+                  : "Presets pick exposure, not a share of the limit: health drops fast near the maximum."}
             </span>
           </div>
         ) : (
