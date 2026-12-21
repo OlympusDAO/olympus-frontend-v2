@@ -33,6 +33,8 @@ export type ReserveBondMarket = {
   maxAmountInRaw: bigint;
   currentDebtOhm: number;
   decay: { lastDecaySec: number; lengthSec: number };
+  /** The SDA caps each purchase at this interval's share of capacity (maxPayout). */
+  depositIntervalSec: number;
   /** Teller fee for our referrer, as a share (0.001 = 0.1%). */
   feeShare: number;
 };
@@ -252,6 +254,7 @@ export function useReserveBondMarkets(): {
             maxAmountInRaw: maxIn,
             currentDebtOhm: ohmAmount(currentDebt),
             decay: { lastDecaySec: Number(meta[1]), lengthSec: Number(meta[6]) },
+            depositIntervalSec: Number(meta[3]),
             feeShare: Number(fee ?? 0) / FEE_DECIMALS,
           },
         ];

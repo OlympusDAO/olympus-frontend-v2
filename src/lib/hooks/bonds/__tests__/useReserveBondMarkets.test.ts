@@ -137,6 +137,7 @@ describe("useReserveBondMarkets", () => {
     expect(m.concludesSec).toBe(1_765_278_000);
     expect(m.startSec).toBe(1_765_278_000 - 93_600);
     expect(m.decay).toEqual({ lastDecaySec: 1_765_226_400, lengthSec: 259_200 });
+    expect(m.depositIntervalSec).toBe(14_400);
     expect(m.feeShare).toBe(0);
   });
 

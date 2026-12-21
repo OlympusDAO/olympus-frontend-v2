@@ -31,21 +31,31 @@ function parseAmount(value: string, decimals: number): Parsed {
 function Row({
   label,
   value,
+  hint,
   className,
 }: {
   label: string;
   value: React.ReactNode;
+  /** A line under the row saying what the value means. */
+  hint?: string;
   className?: string;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-1.5 text-[13px]/[18px]">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5 text-[13px]/[18px]">
       <dt className="text-secondary-t">{label}</dt>
       <dd className={cn("text-right font-medium text-primary-t tabular-nums", className)}>
         {value}
       </dd>
+      {hint && <dd className="mt-0.5 basis-full text-xs text-tertiary-t">{hint}</dd>}
     </div>
   );
 }
+
+/** Whole OHM for big amounts, to the cent for small ones. */
+const fmtOhm = (n: number) => fmt(n, n < 100 ? 2 : 0);
+
+/** "4h", "24h", or "1h 30m" for an odd interval. */
+const fmtInterval = (sec: number) => (sec % 3600 === 0 ? `${sec / 3600}h` : fmtDuration(sec));
 
 function StepPill({
   done,
@@ -250,7 +260,7 @@ export function BondPurchaseCard({
   if (!isConnected) {
     note = "You can try amounts before connecting. Your balance and bonds load once you connect.";
   } else if (overMax) {
-    note = `One purchase can pay out at most ${fmt(market.maxPayoutOhm, 0)} OHM (${fmt(maxIn, 2)} ${symbol} right now). Bond less, or buy again later; the market spreads its capacity across the day.`;
+    note = `One purchase can pay out at most ${fmtOhm(market.maxPayoutOhm)} OHM (${fmt(maxIn, 2)} ${symbol} right now). The market sells its capacity ${fmtInterval(market.depositIntervalSec)} at a time, so bond less or split it across purchases.`;
   } else if (confirming) {
     note =
       "Confirm the purchase in your wallet. If the price moves more than 0.5% first, it won't go through and nothing is spent.";
@@ -361,8 +371,9 @@ export function BondPurchaseCard({
           <Row label="Same OHM at spot" value={`${fmt(payoutOhm * spot, 2)} ${symbol}`} />
         )}
         <Row
-          label="Max for one purchase"
-          value={`${fmt(market.maxPayoutOhm, 0)} OHM (${fmt(maxIn, 2)} ${symbol})`}
+          label="Max per purchase"
+          value={`${fmtOhm(market.maxPayoutOhm)} OHM (${fmt(maxIn, 2)} ${symbol})`}
+          hint={`The market sells about ${fmtInterval(market.depositIntervalSec)} of capacity per purchase. You can buy again right after.`}
         />
         {overMax && <Row label="Capacity left" value={`${fmt(market.capacityOhm, 0)} OHM`} />}
         <Row label="Fee" value={fmtPct(market.feeShare, market.feeShare === 0 ? 0 : 2)} />

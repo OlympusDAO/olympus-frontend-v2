@@ -84,6 +84,7 @@ const market = {
   maxAmountInRaw: 0n,
   currentDebtOhm: 1000,
   decay: { lastDecaySec: 0, lengthSec: 1 },
+  depositIntervalSec: 14_400,
   feeShare: 0,
 } satisfies ReserveBondMarket;
 

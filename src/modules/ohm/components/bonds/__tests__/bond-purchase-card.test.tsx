@@ -69,6 +69,7 @@ const market = {
   maxAmountInRaw: 3_886_200_000_000_000_000_000n,
   currentDebtOhm: 1000,
   decay: { lastDecaySec: 0, lengthSec: 1 },
+  depositIntervalSec: 86_400,
   feeShare: 0,
 } satisfies ReserveBondMarket;
 
@@ -142,8 +143,23 @@ describe("BondPurchaseCard", () => {
     expect(
       screen.getByText(/One purchase can pay out at most 180 OHM \(3,886.20 USDe right now\)/),
     ).toBeInTheDocument();
+    expect(screen.getByText(/sells its capacity 24h at a time/)).toBeInTheDocument();
     expect(screen.getByText("Capacity left")).toBeInTheDocument();
     expect(button(/^bond$/i)).toBeDisabled();
+  });
+
+  it("shows a small cap to the cent and says where it comes from", () => {
+    // Sepolia market 1: 100 OHM over about 170h in 4h slices
+    const small = {
+      ...market,
+      price: 28.5013,
+      maxPayoutOhm: 2.353264173,
+      maxAmountInRaw: 67_071_079_993_928_929_000n,
+      depositIntervalSec: 14_400,
+    };
+    render(<BondPurchaseCard market={small} spot={30.0} />);
+    expect(screen.getByText("2.35 OHM (67.07 USDe)")).toBeInTheDocument();
+    expect(screen.getByText(/4h of capacity per purchase/)).toBeInTheDocument();
   });
 
   it("explains a price move and offers to retry", async () => {
