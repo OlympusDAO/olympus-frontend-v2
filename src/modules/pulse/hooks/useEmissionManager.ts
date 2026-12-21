@@ -1,3 +1,4 @@
+import { publicMetricQuery } from "@/lib/hooks/liveness/publicMetricQuery";
 import { useQuery } from "@tanstack/react-query";
 import { getEmissionManagerPulse } from "@/generated/indexer";
 
@@ -34,8 +35,7 @@ export interface EmissionManagerData {
 
 export function useEmissionManager() {
   return useQuery<EmissionManagerData>({
-    queryKey: ["emissionManager"],
-    queryFn: async () => {
+    ...publicMetricQuery(["emissionManager"], 300_000, async () => {
       // One request. The subgraph version issued four roots — contract state,
       // latest activation, latest deactivation, and the last 20 backing
       // updates — and this route exists to return exactly that set.
@@ -83,8 +83,7 @@ export function useEmissionManager() {
         lastActivation: activation ? Number(activation.blockTimestamp) : null,
         lastDeactivation: deactivation ? Number(deactivation.blockTimestamp) : null,
       };
-    },
-    staleTime: 300_000,
+    }),
     refetchInterval: 600_000,
   });
 }

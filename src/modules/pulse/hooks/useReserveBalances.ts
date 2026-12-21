@@ -1,9 +1,7 @@
+import { publicMetricQuery } from "@/lib/hooks/liveness/publicMetricQuery";
+import { treasurySubgraphClient } from "@/lib/treasury-subgraph-client";
 import { useQuery } from "@tanstack/react-query";
-import {
-  fetchTreasuryAssets,
-  filterLatestSnapshotPerChain,
-  parseEnvioNumber,
-} from "@/lib/utils/envio";
+import { filterLatestSnapshotPerChain, parseEnvioNumber } from "@/lib/utils/envio";
 
 export interface LpPosition {
   name: string;
@@ -42,13 +40,12 @@ function getDisplayTokenName(token: string): string {
 
 export function useReserveBalances() {
   return useQuery<ReserveBalances>({
-    queryKey: ["reserveBalances", "pulse", "treasury-subgraph"],
-    queryFn: async () => {
+    ...publicMetricQuery(["reserveBalances", "pulse", "treasury-subgraph"], 30_000, async () => {
       const startDate = new Date(Date.now() - LOOKBACK_DAYS * 86_400_000)
         .toISOString()
         .split("T")[0];
 
-      const raw = await fetchTreasuryAssets(startDate);
+      const raw = await treasurySubgraphClient.getDailyTreasuryAssets({ start: startDate });
       const latestSnapshotRecords = filterLatestSnapshotPerChain(raw);
 
       const holdingAgg = new Map<string, ReserveHolding>();
@@ -111,8 +108,7 @@ export function useReserveBalances() {
         .sort((a, b) => b.value - a.value);
 
       return { susdeValue, susdsValue, lpPositions, holdings };
-    },
-    staleTime: 30_000,
+    }),
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });

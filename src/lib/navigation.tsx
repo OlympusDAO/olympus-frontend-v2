@@ -55,7 +55,6 @@ export const NAV_SECTIONS: NavSection[] = [
     id: "pulse",
     label: "Pulse",
     sidebarTitle: "Pulse",
-    isNew: true,
     icon: lottieIcon(pulseAnimation),
     path: "/pulse",
     items: [
