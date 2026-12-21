@@ -61,6 +61,8 @@ export enum ContractName {
   BURNER_LOANS_CONFIG = "BURNER_LOANS_CONFIG",
   BURNER_LOANS_INVENTORY = "BURNER_LOANS_INVENTORY",
   BURNER_LOANS_RISK = "BURNER_LOANS_RISK",
+  BURNER_LOANS_COMPOSITES = "BURNER_LOANS_COMPOSITES",
+  BURNER_LOANS_AUTH = "BURNER_LOANS_AUTH",
 
   // Governance
   GOVERNOR_BRAVO = "GOVERNOR_BRAVO",
@@ -217,6 +219,12 @@ export const CONTRACTS: ContractAddresses = {
   },
   [ContractName.BURNER_LOANS_RISK]: {
     [sepolia.id]: "0x6B62bAd479643b998CF41D1B0aa6568F73A18215",
+  },
+  [ContractName.BURNER_LOANS_COMPOSITES]: {
+    [sepolia.id]: "0x38d8fc4f435c31bEFAa432A24D4FF7FED635ce9E",
+  },
+  [ContractName.BURNER_LOANS_AUTH]: {
+    [sepolia.id]: "0xb41D0a236A8653AB1Ba2aF4ea58e857dAC6AF991",
   },
 
   // ── Governance ───────────────────────────────────────

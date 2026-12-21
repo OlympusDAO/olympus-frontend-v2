@@ -1,6 +1,7 @@
 import { useChainId } from "wagmi";
 import type { Address } from "viem";
 import { ContractName, getContractAddress } from "@/lib/contracts";
+import { getCompositesConfig } from "./composites-config";
 
 export type BurnerLoansAddresses = {
   core?: Address;
@@ -10,6 +11,8 @@ export type BurnerLoansAddresses = {
   config?: Address;
   inventory?: Address;
   risk?: Address;
+  composites?: Address;
+  auth?: Address;
 };
 
 /** Burner Loans contract addresses on the connected chain. `isDeployed` once every one resolves. */
@@ -25,5 +28,10 @@ export function useBurnerLoansContracts() {
     risk: getContractAddress(ContractName.BURNER_LOANS_RISK, chainId),
   };
   const isDeployed = Object.values(addresses).every(Boolean);
-  return { chainId, ...addresses, isDeployed };
+  const composites = getContractAddress(ContractName.BURNER_LOANS_COMPOSITES, chainId);
+  const auth = getContractAddress(ContractName.BURNER_LOANS_AUTH, chainId);
+  const compositesConfig = getCompositesConfig(chainId);
+  /** Swaps, flash loans and one-transaction batches are available on this chain. */
+  const hasComposites = isDeployed && !!composites && !!auth && !!compositesConfig;
+  return { chainId, ...addresses, isDeployed, composites, auth, compositesConfig, hasComposites };
 }
