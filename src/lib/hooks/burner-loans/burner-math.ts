@@ -170,3 +170,26 @@ export function withFeeBuffer(fee: bigint): bigint {
   if (fee === 0n) return 0n;
   return fee + ceilDiv(fee, 100n);
 }
+
+/** Lower bound for a swap's output after `slippageBps` (floored). */
+export function minOut(amount: bigint, slippageBps: number): bigint {
+  return (amount * (BPS - BigInt(slippageBps))) / BPS;
+}
+
+/** Upper bound for a swap's input after `slippageBps` (ceiled). */
+export function maxIn(amount: bigint, slippageBps: number): bigint {
+  return ceilDiv(amount * (BPS + BigInt(slippageBps)), BPS);
+}
+
+/**
+ * OHM (9 dp) to borrow so collateral reaches `exposureBps / 10_000` × `equity` once the OHM is
+ * sold for collateral at `ohmPriceInCollateral` (collateral units per OHM, 18 dp).
+ */
+export function borrowForExposure(
+  equity: bigint,
+  exposureBps: number,
+  ohmPriceInCollateral: bigint,
+): bigint {
+  if (exposureBps <= 10_000 || ohmPriceInCollateral === 0n) return 0n;
+  return (equity * BigInt(exposureBps - 10_000) * OHM_UNIT) / (BPS * ohmPriceInCollateral);
+}
