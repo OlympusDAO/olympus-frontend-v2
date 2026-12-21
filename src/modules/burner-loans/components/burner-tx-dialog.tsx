@@ -1,10 +1,12 @@
 import { useId, type ReactNode } from "react";
-import { CheckIcon, Loader2 } from "lucide-react";
+import { CheckIcon, ExternalLink, Loader2 } from "lucide-react";
+import { useAccount, useChainId } from "wagmi";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TransactionSuccessDialog } from "@/components/transaction-steps";
 import type { useTxSequence } from "@/lib/hooks/burner-loans/useTxSequence";
+import { getSafeQueueUrl } from "@/lib/hooks/bridge/safeService";
 import { cn } from "@/lib/utils";
 
 export type SummaryRow = { label: string; value: ReactNode; emphasis?: boolean };
@@ -35,6 +37,39 @@ export function BurnerTxDialog({
   success: { title: string; description: string };
 }) {
   const ackId = useId();
+  const { address } = useAccount();
+  const chainId = useChainId();
+  if (sequence.isProposed && address) {
+    return (
+      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+        <DialogContent
+          data-slot="burner-tx-proposed"
+          className="w-full sm:max-w-md mx-auto p-6 gap-4 !rounded-3xl"
+        >
+          <DialogHeader>
+            <DialogTitle className="text-[20px]/[24px] font-semibold text-primary-t">
+              Proposed to your Safe
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm/5 text-secondary-t">
+            Your Safe's signers need to approve and execute it. Nothing changes on your loan until
+            then. A new loan's due date starts when it executes.
+          </p>
+          <a
+            href={getSafeQueueUrl(chainId, address)}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(buttonVariants({ size: "lg" }), "w-full")}
+          >
+            Open in Safe <ExternalLink className="size-4" />
+          </a>
+          <Button variant="secondary" size="lg" className="w-full" onClick={onClose}>
+            Done
+          </Button>
+        </DialogContent>
+      </Dialog>
+    );
+  }
   if (sequence.isComplete) {
     return (
       <TransactionSuccessDialog

@@ -1,5 +1,6 @@
 // Generated from olympus-v3 feat/burner-loans-sepolia (PR #380) forge output.
-// Only the members the frontend calls, plus custom errors for revert decoding.
+// Only the members the frontend calls, plus custom errors for revert decoding (Auth, swap
+// adapter, Core, Debt and Collateral reverts bubble up through a batch).
 export default [
   {
     type: "function",
@@ -842,6 +843,557 @@ export default [
       {
         name: "token",
         type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_AssetNotConfigured",
+    inputs: [
+      {
+        name: "asset",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_AssetOriginationsDisabled",
+    inputs: [
+      {
+        name: "asset",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_AuthEpochExhausted",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_FeeOverflow",
+    inputs: [
+      {
+        name: "protocolFee",
+        type: "uint256",
+      },
+      {
+        name: "referralFee",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_Insolvent",
+    inputs: [
+      {
+        name: "asset",
+        type: "address",
+      },
+      {
+        name: "liabilities",
+        type: "uint256",
+      },
+      {
+        name: "assets",
+        type: "uint256",
+      },
+      {
+        name: "borrowed",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_InvalidAuth",
+    inputs: [
+      {
+        name: "auth",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_InvalidAuthorizationContext",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_InvalidDepositManager",
+    inputs: [
+      {
+        name: "depositManager",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_InvalidInventory",
+    inputs: [
+      {
+        name: "inventory",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_InvalidOhm",
+    inputs: [
+      {
+        name: "ohm",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_InvalidOperator",
+    inputs: [
+      {
+        name: "operator",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_InvalidPayout",
+    inputs: [
+      {
+        name: "payout",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_InvalidRisk",
+    inputs: [
+      {
+        name: "candidate",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_InvalidSettlement",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_MarketMismatch",
+    inputs: [
+      {
+        name: "asset",
+        type: "address",
+      },
+      {
+        name: "currentMarket",
+        type: "uint32",
+      },
+      {
+        name: "proposedMarket",
+        type: "uint32",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_NoDebt",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_ReceiptApprovalFailed",
+    inputs: [
+      {
+        name: "receiptTokenManager",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_ResultOutsideGrant",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_UnlistedOperator",
+    inputs: [
+      {
+        name: "operator",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_ZeroAmount",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_ZeroCollateralCredit",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansCore_ZeroCollateralWithdrawal",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_IncompatibleMarketConfig",
+    inputs: [
+      {
+        name: "marketId",
+        type: "uint32",
+      },
+      {
+        name: "configId",
+        type: "bytes16",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_InvalidAsset",
+    inputs: [
+      {
+        name: "token",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_InvalidCap",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_InvalidEnablerData",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_InvalidMarketConfigData",
+    inputs: [
+      {
+        name: "marketId",
+        type: "uint32",
+      },
+      {
+        name: "length",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_InvalidModuleVersion",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_InvalidParam",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_InvalidRecipient",
+    inputs: [
+      {
+        name: "recipient",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_InvalidRescueDestination",
+    inputs: [
+      {
+        name: "destination",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_PolicyNotActive",
+    inputs: [
+      {
+        name: "policy",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_UnchangedAddress",
+    inputs: [
+      {
+        name: "candidate",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_ZeroAddress",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "ConfigOperator_Unauthorized",
+    inputs: [
+      {
+        name: "caller_",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "ConfigOperator_Unchanged",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "GracePeriod_Expired",
+    inputs: [
+      {
+        name: "deadline",
+        type: "uint48",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "GracePeriod_NotConfigurable",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "GracePeriod_ZeroPeriod",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "KernelAdapter_OnlyKernel",
+    inputs: [
+      {
+        name: "caller_",
+        type: "address",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "NeverEnabled",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "NotAuthorised",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "Policy_ModuleDoesNotExist",
+    inputs: [
+      {
+        name: "keycode_",
+        type: "bytes5",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "Policy_WrongModuleVersion",
+    inputs: [
+      {
+        name: "expected_",
+        type: "bytes",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "ROLES_RequireRole",
+    inputs: [
+      {
+        name: "role_",
+        type: "bytes32",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "SafeCastOverflowedUintDowncast",
+    inputs: [
+      {
+        name: "bits",
+        type: "uint8",
+      },
+      {
+        name: "value",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoansInventory_InsufficientCapacity",
+    inputs: [
+      {
+        name: "requested",
+        type: "uint256",
+      },
+      {
+        name: "available",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_AssetDebtCapExceeded",
+    inputs: [
+      {
+        name: "asset",
+        type: "address",
+      },
+      {
+        name: "requestedDebtOhm",
+        type: "uint256",
+      },
+      {
+        name: "availableDebtOhm",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_ExtensionMaturityNotFuture",
+    inputs: [
+      {
+        name: "requested",
+        type: "uint256",
+      },
+      {
+        name: "currentTimestamp",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_FeeExceedsMax",
+    inputs: [
+      {
+        name: "fee",
+        type: "uint256",
+      },
+      {
+        name: "maxFee",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_MaturityHorizonExceeded",
+    inputs: [
+      {
+        name: "requested",
+        type: "uint256",
+      },
+      {
+        name: "maximum",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_NoCollateral",
+    inputs: [],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_PositionExpired",
+    inputs: [
+      {
+        name: "maturity",
+        type: "uint48",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_RepayExceedsDebt",
+    inputs: [
+      {
+        name: "requested",
+        type: "uint256",
+      },
+      {
+        name: "debt",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_SameBlockRepay",
+    inputs: [
+      {
+        name: "borrowBlock",
+        type: "uint48",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "AssetManager_MinimumDepositNotMet",
+    inputs: [
+      {
+        name: "asset",
+        type: "address",
+      },
+      {
+        name: "depositAmount",
+        type: "uint256",
+      },
+      {
+        name: "minimumDeposit",
+        type: "uint256",
+      },
+    ],
+  },
+  {
+    type: "error",
+    name: "BurnerLoans_InsufficientCollateral",
+    inputs: [
+      {
+        name: "requested",
+        type: "uint256",
+      },
+      {
+        name: "available",
+        type: "uint256",
       },
     ],
   },

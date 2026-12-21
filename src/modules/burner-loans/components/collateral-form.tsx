@@ -8,6 +8,7 @@ import { useTokenAllowance } from "@/lib/hooks/useTokenAllowance";
 import { useTokenBalance } from "@/lib/hooks/useTokenBalance";
 import { useBurnerLoansContracts } from "@/lib/hooks/burner-loans/useBurnerLoansContracts";
 import type { BurnerPosition } from "@/lib/hooks/burner-loans/useBurnerLoansPositions";
+import { useWalletRoute } from "@/lib/hooks/burner-loans/useWalletRoute";
 import { useTxSequence, type SequenceStep } from "@/lib/hooks/burner-loans/useTxSequence";
 import { burnerCalls } from "@/lib/hooks/burner-loans/burner-calls";
 import { healthFactor } from "@/lib/hooks/burner-loans/burner-math";
@@ -23,7 +24,8 @@ type Mode = "add" | "withdraw";
 export function CollateralForm({ position, now }: { position: BurnerPosition; now: number }) {
   const { market } = position;
   const { address: account } = useAccount();
-  const { core, collateral: collateralAddr } = useBurnerLoansContracts();
+  const { chainId, core, collateral: collateralAddr } = useBurnerLoansContracts();
+  const { isSafe } = useWalletRoute(chainId);
   const { balance } = useTokenBalance(market.asset, account);
   const { allowance } = useTokenAllowance(market.asset, account, core);
   const [mode, setMode] = useState<Mode>("add");
@@ -74,7 +76,7 @@ export function CollateralForm({ position, now }: { position: BurnerPosition; no
       },
     ];
   }, [open]);
-  const sequence = useTxSequence(steps);
+  const sequence = useTxSequence(steps, { safe: isSafe });
 
   const close = () => {
     if (sequence.isComplete) {

@@ -8,6 +8,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useTokenAllowance } from "@/lib/hooks/useTokenAllowance";
 import { useBurnerLoansContracts } from "@/lib/hooks/burner-loans/useBurnerLoansContracts";
 import type { BurnerPosition } from "@/lib/hooks/burner-loans/useBurnerLoansPositions";
+import { useWalletRoute } from "@/lib/hooks/burner-loans/useWalletRoute";
 import { useTxSequence, type SequenceStep } from "@/lib/hooks/burner-loans/useTxSequence";
 import { burnerCalls, isFeeFree, quoteExtendFee } from "@/lib/hooks/burner-loans/burner-calls";
 import { extensionOptions, withFeeBuffer } from "@/lib/hooks/burner-loans/burner-math";
@@ -34,7 +35,8 @@ export function ExtendForm({ position, now }: { position: BurnerPosition; now: n
   const { market } = position;
   const { address: account } = useAccount();
   const wagmiConfig = useConfig();
-  const { core, debt } = useBurnerLoansContracts();
+  const { chainId, core, debt } = useBurnerLoansContracts();
+  const { isSafe } = useWalletRoute(chainId);
   const { allowance } = useTokenAllowance(market.asset, account, core);
   const { termLength, maxMaturityHorizon, originationsEnabled } = market.config;
   const days = termDays(termLength);
@@ -107,7 +109,7 @@ export function ExtendForm({ position, now }: { position: BurnerPosition; now: n
     });
     return list;
   }, [open]);
-  const sequence = useTxSequence(steps);
+  const sequence = useTxSequence(steps, { safe: isSafe });
 
   const close = () => {
     if (sequence.isComplete) sequence.reset();

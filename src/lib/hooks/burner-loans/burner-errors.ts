@@ -1,5 +1,10 @@
 import { BaseError, ContractFunctionRevertedError, formatUnits } from "viem";
 
+const PRICE_MOVED = "The price moved past your slippage limit. Review the new quote and try again.";
+const EXPIRED = "This took too long to confirm and expired. Review and try again.";
+const STALE_PERMISSION =
+  "Your permission is out of date, usually because another action used it first. Review and sign again.";
+
 /** Plain-language messages for the reverts a borrower can actually hit. */
 const MESSAGES: Record<string, (args: readonly unknown[]) => string> = {
   BurnerLoans_SameBlockRepay: () =>
@@ -24,6 +29,27 @@ const MESSAGES: Record<string, (args: readonly unknown[]) => string> = {
   AssetManager_MinimumDepositNotMet: (args) =>
     `The minimum deposit is ${formatUnits(BigInt(String(args[2] ?? 0)), 18)}. Deposit more.`,
   NotEnabled: () => "Burner Loans is paused right now.",
+  // Composites batches
+  BurnerLoansComposites_InsufficientReturn: () => PRICE_MOVED,
+  BurnerLoansComposites_InsufficientOutput: () => PRICE_MOVED,
+  BurnerLoansComposites_ExchangeInputLimitExceeded: () => PRICE_MOVED,
+  InsufficientOutput: () => PRICE_MOVED,
+  InputLimitExceeded: () => PRICE_MOVED,
+  BurnerLoansComposites_BatchExpired: () => EXPIRED,
+  DeadlineExpired: () => EXPIRED,
+  OperatorAuth_ExpiredGrant: () => EXPIRED,
+  OperatorAuth_InvalidEpoch: () => STALE_PERMISSION,
+  OperatorAuth_InvalidContext: () => STALE_PERMISSION,
+  OperatorAuth_InvalidSignature: () =>
+    "Your wallet's signature wasn't accepted. If this is a smart account, try again from a wallet that can batch transactions.",
+  BurnerLoansCore_ResultOutsideGrant: () =>
+    "The result went past what you gave permission for, usually because a price moved. Review and try again.",
+  BurnerLoansCore_UnlistedOperator: () =>
+    "One-transaction actions are turned off right now. Use the step-by-step flow.",
+  BurnerLoansComposites_InvalidFlashAmount: () =>
+    "The flash loan is larger than the lender can provide right now.",
+  BurnerLoansComposites_FlashFeeTooHigh: () => "The flash loan fee went up. Review and try again.",
+  BurnerLoansComposites_InsufficientFunds: () => PRICE_MOVED,
 };
 
 /** Best human-readable explanation of a failed write or estimate. */
