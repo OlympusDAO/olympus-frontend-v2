@@ -18,6 +18,7 @@ import {
   liquidationOhmPrice,
   withFeeBuffer,
   borrowForExposure,
+  compositeFeeBudget,
   feeBudgetUpperBound,
   maxLeverageBorrow,
   minOut,
@@ -36,6 +37,9 @@ import { useSwapQuote } from "@/lib/hooks/burner-loans/useSwapQuote";
 import { getTokenAddress, TokenName } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 import { QuoteRow, SlippageChoice, UseBorrowedOhm, type BorrowUse } from "./use-borrowed-ohm";
+import { useFrozenWhile } from "@/lib/hooks/burner-loans/useFrozenWhile";
+import { useWalletRoute } from "@/lib/hooks/burner-loans/useWalletRoute";
+import { signingWindowSeconds } from "@/lib/hooks/burner-loans/wallet-steps";
 import { BurnerTxDialog } from "./burner-tx-dialog";
 import { ProjectedPosition } from "./projected-position";
 import { PriceRiskChart } from "./price-risk-chart";
@@ -102,6 +106,7 @@ export function BorrowForm({
   const existingCollateral = position?.collateral ?? 0n;
   const existingDebt = position?.debtOhm ?? 0n;
   const isNewLoan = existingDebt === 0n;
+  const walletKind = useWalletRoute(chainId);
   const add = parseAmount(collateralInput, market.decimals);
   const borrowAmount = parseAmount(borrowInput, 9);
   const prices = market.prices;
@@ -253,15 +258,17 @@ export function BorrowForm({
       ohm,
       dai,
       poolFee: fee3,
-      // A new loan's maturity is set when the batch lands; allow an hour for signing.
-      maxMaturity: isNewLoan ? maturity + 3600 : maturity,
+      // A new loan's maturity is set when the batch lands; allow for the wallet's signing time.
+      maxMaturity: isNewLoan ? maturity + signingWindowSeconds(walletKind.isSafe) : maturity,
     };
-    const feeBudget = feeFree
-      ? 0n
-      : (fee ??
-        (prices && market.feeConfig
+    const feeBudget = compositeFeeBudget({
+      feeFree,
+      previewFee: fee,
+      upperBound:
+        prices && market.feeConfig
           ? feeBudgetUpperBound(borrowAmount, prices, market.risk, market.feeConfig)
-          : 0n));
+          : undefined,
+    });
     const inputs = {
       deposit: add,
       borrow: borrowAmount,
@@ -287,6 +294,7 @@ export function BorrowForm({
     market,
     fee3,
     isNewLoan,
+    walletKind.isSafe,
     feeFree,
     fee,
     prices,
@@ -423,7 +431,7 @@ export function BorrowForm({
   }, [open]);
 
   const steps = usesComposites ? composite.steps : legacySteps;
-  const sequence = useTxSequence(steps, { safe: composite.isSafe });
+  const sequence = useTxSequence(steps, { safe: composite.isSafe, ready: !!composite.route });
 
   const close = () => {
     if (sequence.isComplete) {
@@ -445,6 +453,72 @@ export function BorrowForm({
     limit > 0n && borrowAmount > 0n ? Number((borrowAmount * 1000n) / (limit + 0n)) / 10 : 0;
   const over = borrowAmount > limit ? borrowAmount - limit : 0n;
   const collateralToken = tokenFor(market, balance);
+
+  // The dialog shows the bounds in the batch it froze on open, not live quotes.
+  const review = useFrozenWhile(
+    {
+      headline:
+        maturity && borrowAmount > 0n
+          ? {
+              label: "Due date",
+              value: formatDateTimeUtc(maturity),
+              sub: isNewLoan
+                ? `${termDays(market.config.termLength)}-day term. Extend before then to keep the loan.`
+                : "Unchanged",
+            }
+          : undefined,
+      rows: [
+        ...(add > 0n
+          ? [
+              {
+                label: "Deposit",
+                value: `${formatAmount(add, market.decimals)} ${market.symbol}`,
+              },
+            ]
+          : []),
+        ...(borrowAmount > 0n
+          ? [{ label: "Borrow", value: `${formatOhm(borrowAmount)} OHM`, emphasis: true }]
+          : []),
+        ...(mode === "swap" && usdeOut !== undefined
+          ? [
+              {
+                label: "You receive at least",
+                value: `${formatAmount(usdeOut, market.decimals)} ${market.symbol}`,
+              },
+            ]
+          : []),
+        ...(mode === "leverage"
+          ? [
+              {
+                label: "Flash loan",
+                value: `${formatAmount(flashDai, 18)} DAI, repaid in the same transaction`,
+              },
+              {
+                label: "Collateral after",
+                value: `${formatAmount(projectedCollateral, market.decimals)} ${market.symbol}`,
+              },
+            ]
+          : []),
+        { label: "Health factor", value: formatHealth(health) },
+        {
+          label: "Liquidated if OHM reaches",
+          value: liquidation
+            ? liquidation.belowBackingFloor
+              ? "Any price"
+              : formatUsd(liquidation.price)
+            : "—",
+        },
+        {
+          label: "Fee",
+          value:
+            fee === undefined
+              ? "Quoted before you sign"
+              : `${formatAmount(fee, market.decimals)} ${market.symbol}`,
+        },
+      ],
+    },
+    open,
+  );
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
@@ -626,66 +700,8 @@ export function BorrowForm({
         open={open}
         onClose={close}
         title={isNewLoan ? "Review loan" : "Review"}
-        headline={
-          maturity && borrowAmount > 0n
-            ? {
-                label: "Due date",
-                value: formatDateTimeUtc(maturity),
-                sub: isNewLoan
-                  ? `${termDays(market.config.termLength)}-day term. Extend before then to keep the loan.`
-                  : "Unchanged",
-              }
-            : undefined
-        }
-        rows={[
-          ...(add > 0n
-            ? [
-                {
-                  label: "Deposit",
-                  value: `${formatAmount(add, market.decimals)} ${market.symbol}`,
-                },
-              ]
-            : []),
-          ...(borrowAmount > 0n
-            ? [{ label: "Borrow", value: `${formatOhm(borrowAmount)} OHM`, emphasis: true }]
-            : []),
-          ...(mode === "swap" && usdeOut !== undefined
-            ? [
-                {
-                  label: "You receive at least",
-                  value: `${formatAmount(usdeOut, market.decimals)} ${market.symbol}`,
-                },
-              ]
-            : []),
-          ...(mode === "leverage"
-            ? [
-                {
-                  label: "Flash loan",
-                  value: `${formatAmount(flashDai, 18)} DAI, repaid in the same transaction`,
-                },
-                {
-                  label: "Collateral after",
-                  value: `${formatAmount(projectedCollateral, market.decimals)} ${market.symbol}`,
-                },
-              ]
-            : []),
-          { label: "Health factor", value: formatHealth(health) },
-          {
-            label: "Liquidated if OHM reaches",
-            value: liquidation
-              ? liquidation.belowBackingFloor
-                ? "Any price"
-                : formatUsd(liquidation.price)
-              : "—",
-          },
-          {
-            label: "Fee",
-            value:
-              fee === undefined
-                ? "Quoted before you sign"
-                : `${formatAmount(fee, market.decimals)} ${market.symbol}`,
-          },
-        ]}
+        headline={review.headline}
+        rows={review.rows}
         notice={
           mode === "keep"
             ? "Fees aren't refunded if you repay early."

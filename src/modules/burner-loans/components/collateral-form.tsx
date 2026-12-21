@@ -25,7 +25,7 @@ export function CollateralForm({ position, now }: { position: BurnerPosition; no
   const { market } = position;
   const { address: account } = useAccount();
   const { chainId, core, collateral: collateralAddr } = useBurnerLoansContracts();
-  const { isSafe } = useWalletRoute(chainId);
+  const { isSafe, route } = useWalletRoute(chainId);
   const { balance } = useTokenBalance(market.asset, account);
   const { allowance } = useTokenAllowance(market.asset, account, core);
   const [mode, setMode] = useState<Mode>("add");
@@ -76,7 +76,8 @@ export function CollateralForm({ position, now }: { position: BurnerPosition; no
       },
     ];
   }, [open]);
-  const sequence = useTxSequence(steps, { safe: isSafe });
+  // Don't send until the wallet is classified: a Safe never returns a receipt.
+  const sequence = useTxSequence(steps, { safe: isSafe, ready: !!route });
 
   const close = () => {
     if (sequence.isComplete) {

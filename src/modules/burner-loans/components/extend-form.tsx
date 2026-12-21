@@ -36,7 +36,7 @@ export function ExtendForm({ position, now }: { position: BurnerPosition; now: n
   const { address: account } = useAccount();
   const wagmiConfig = useConfig();
   const { chainId, core, debt } = useBurnerLoansContracts();
-  const { isSafe } = useWalletRoute(chainId);
+  const { isSafe, route } = useWalletRoute(chainId);
   const { allowance } = useTokenAllowance(market.asset, account, core);
   const { termLength, maxMaturityHorizon, originationsEnabled } = market.config;
   const days = termDays(termLength);
@@ -109,7 +109,8 @@ export function ExtendForm({ position, now }: { position: BurnerPosition; now: n
     });
     return list;
   }, [open]);
-  const sequence = useTxSequence(steps, { safe: isSafe });
+  // Don't send until the wallet is classified: a Safe never returns a receipt.
+  const sequence = useTxSequence(steps, { safe: isSafe, ready: !!route });
 
   const close = () => {
     if (sequence.isComplete) sequence.reset();

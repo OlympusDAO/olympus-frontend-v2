@@ -223,13 +223,14 @@ export function closeWithCollateral(
     debtOhm,
     collateralCredit,
     flashDai,
-    usdeMinBack,
+    buyBackMaxIn,
     flashMaxFee,
   }: {
     debtOhm: bigint;
     collateralCredit: bigint;
     flashDai: bigint;
-    usdeMinBack: bigint;
+    /** Most collateral the DAI buy-back may spend: its quote plus slippage. */
+    buyBackMaxIn: bigint;
     flashMaxFee?: bigint;
   },
 ): CompositeAction {
@@ -251,11 +252,17 @@ export function closeWithCollateral(
         ctx.dai,
         OUTPUT_TARGET.flashRepayment,
         0n,
-        collateralCredit,
+        buyBackMaxIn,
         encodePath([ctx.dai, ctx.asset], ctx.poolFee),
       ),
     ],
-    outputs: [{ token: ctx.asset, minReturned: usdeMinBack }],
+    // The swap spends at most buyBackMaxIn, so at least the rest comes back.
+    outputs: [
+      {
+        token: ctx.asset,
+        minReturned: collateralCredit > buyBackMaxIn ? collateralCredit - buyBackMaxIn : 0n,
+      },
+    ],
     flash: { amount: flashDai, maxFee: flashMaxFee ?? 0n },
     actions: ACTION.withdraw,
     permissions: permissions(ctx, {

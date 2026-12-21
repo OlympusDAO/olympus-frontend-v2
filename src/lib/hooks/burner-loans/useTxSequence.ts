@@ -53,7 +53,10 @@ type StepState = { hash?: Hash; done: boolean; proposed?: boolean };
  * signers have, so each step is marked proposed as soon as the wallet accepts it, and gas
  * isn't estimated (later proposals depend on earlier ones that haven't executed yet).
  */
-export function useTxSequence(steps: SequenceStep[], { safe = false }: { safe?: boolean } = {}) {
+export function useTxSequence(
+  steps: SequenceStep[],
+  { safe = false, ready = true }: { safe?: boolean; ready?: boolean } = {},
+) {
   const config = useConfig();
   const queryClient = useQueryClient();
   const { address: account } = useAccount();
@@ -84,7 +87,7 @@ export function useTxSequence(steps: SequenceStep[], { safe = false }: { safe?: 
   );
 
   const runNext = useCallback(async () => {
-    if (!current || !account || runningRef.current) return;
+    if (!current || !account || !ready || runningRef.current) return;
     runningRef.current = true;
     setBusyKey(current.key);
     let pendingToast: string | number | undefined;
@@ -173,7 +176,7 @@ export function useTxSequence(steps: SequenceStep[], { safe = false }: { safe?: 
       runningRef.current = false;
       setBusyKey(undefined);
     }
-  }, [current, account, config, queryClient, safe]);
+  }, [current, account, ready, config, queryClient, safe]);
 
   const reset = useCallback(() => {
     setState({});
@@ -188,6 +191,8 @@ export function useTxSequence(steps: SequenceStep[], { safe = false }: { safe?: 
     /** Every step was proposed to a Safe and is waiting for its signers. */
     isProposed: isComplete && steps.some((s) => state[s.key]?.proposed),
     isBusy: busyKey !== undefined,
+    /** False until the wallet type is known. */
+    isReady: ready,
     runNext,
     reset,
   };

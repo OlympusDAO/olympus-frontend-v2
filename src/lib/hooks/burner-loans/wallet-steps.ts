@@ -32,6 +32,18 @@ export function walletRoute({
 export const ONE_TIME_GRANT_SECONDS = 30 * 60;
 export const REUSABLE_GRANT_SECONDS = 72 * 60 * 60;
 
+/**
+ * How long past now a new loan's maturity may land: a Safe executes once its signers have,
+ * which can take days.
+ */
+export function signingWindowSeconds(isSafe: boolean): number {
+  return isSafe ? REUSABLE_GRANT_SECONDS : 3600;
+}
+
+// Each build's signature lives in that build's closure, so its step gets its own key; a
+// rebuilt list (the dialog reopened) must not inherit "signed" from the last one.
+let buildSeq = 0;
+
 export type GrantBase = { accountEpoch: bigint; pairEpoch: bigint; context: Hex };
 
 export type WalletStepOptions = {
@@ -48,6 +60,8 @@ export type WalletStepOptions = {
   signTypedData: (typed: ReturnType<typeof grantTypedData>) => Promise<Hex>;
   /** Shown on the execute step. */
   title?: string;
+  /** A Safe executes once its signers have, so its deadlines are 72 hours. */
+  safe?: boolean;
   /** Token symbol for approval step titles. */
   symbolOf?: (token: Address) => string | undefined;
 };
@@ -67,7 +81,8 @@ function executeArgs(action: CompositeAction, deadline: number) {
 export function toWalletSteps(action: CompositeAction, o: WalletStepOptions): SequenceStep[] {
   const needsGrant = action.actions !== 0;
   const title = o.title ?? "Confirm in one transaction";
-  const oneTimeDeadline = o.now + ONE_TIME_GRANT_SECONDS;
+  const oneTimeDeadline = o.now + (o.safe ? REUSABLE_GRANT_SECONDS : ONE_TIME_GRANT_SECONDS);
+  const build = ++buildSeq;
 
   const grant = async (multiple: boolean, deadline: number): Promise<Grant> => {
     const base = await o.readGrantBase();
@@ -143,7 +158,7 @@ export function toWalletSteps(action: CompositeAction, o: WalletStepOptions): Se
   // sign: the signature is held here between the two steps.
   let signed: { grant: Grant; signature: Hex } | undefined;
   steps.push({
-    key: "sign",
+    key: `sign-${build}`,
     kind: "sign",
     title: "Sign permission (free)",
     sign: async () => {

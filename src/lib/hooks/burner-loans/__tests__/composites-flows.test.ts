@@ -154,7 +154,7 @@ describe("closeWithCollateral", () => {
       debtOhm: 300n * E9,
       collateralCredit: credit,
       flashDai: 6_800n * E18,
-      usdeMinBack: 3_180n * E18,
+      buyBackMaxIn: 6_820n * E18,
     });
     expect(kinds(a)).toEqual([
       OP_KIND.swapExactOutput,
@@ -167,7 +167,7 @@ describe("closeWithCollateral", () => {
     expect(w.recipient).toBe(ctx.composites);
     expect(a.permissions?.withdrawRecipient).toBe(ctx.composites);
     expect(a.permissions?.minCollateral).toBe(0n);
-    expect(a.outputs).toEqual([{ token: ctx.asset, minReturned: 3_180n * E18 }]);
+    expect(a.outputs).toEqual([{ token: ctx.asset, minReturned: credit - 6_820n * E18 }]);
     expect(a.funding).toEqual([]);
     expect(a.permissions?.depositAsset).toBe(zeroAddress);
   });
@@ -177,5 +177,35 @@ describe("flashCapacityExceeded", () => {
   it("compares against the lender's balance", () => {
     expect(flashCapacityExceeded(101n * E18, 100n * E18)).toBe(true);
     expect(flashCapacityExceeded(100n * E18, 100n * E18)).toBe(false);
+  });
+});
+
+describe("closeWithCollateral slippage", () => {
+  it("caps the buy-back swap at its own max input, not the whole collateral", () => {
+    const a = closeWithCollateral(ctx, {
+      debtOhm: 300n * E9,
+      collateralCredit: 10_000n * E18,
+      flashDai: 1_000n * E18,
+      buyBackMaxIn: 1_005n * E18,
+    });
+    const swap = decodeAbiParameters(
+      [
+        {
+          type: "tuple",
+          components: [
+            { name: "tokenIn", type: "address" },
+            { name: "tokenOut", type: "address" },
+            { name: "outputTarget", type: "uint8" },
+            { name: "amountOut", type: "uint256" },
+            { name: "maxAmountIn", type: "uint256" },
+            { name: "route", type: "bytes" },
+          ],
+        },
+      ],
+      a.operations[3].data,
+    )[0];
+    expect(swap.maxAmountIn).toBe(1_005n * E18);
+    // What comes back is at least the collateral minus the most the buy-back may spend.
+    expect(a.outputs).toEqual([{ token: ctx.asset, minReturned: 8_995n * E18 }]);
   });
 });

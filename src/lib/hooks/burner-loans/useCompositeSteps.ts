@@ -41,6 +41,7 @@ export function useCompositeSteps({
     if (!open || !action || !account || !composites || !auth || !route) return [];
     return toWalletSteps(action, {
       route,
+      safe: isSafe,
       chainId,
       account,
       composites,

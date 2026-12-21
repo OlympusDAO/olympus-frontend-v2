@@ -10,6 +10,7 @@ import {
   requiredUsdPerOhm,
   liquidationOhmPrice,
   withFeeBuffer,
+  compositeFeeBudget,
   type PriceSnapshot,
   type RiskParams,
 } from "../burner-math";
@@ -126,5 +127,16 @@ describe("withFeeBuffer", () => {
   });
   it("adds 1% rounded up", () => {
     expect(withFeeBuffer(101n)).toBe(103n);
+  });
+});
+
+describe("compositeFeeBudget", () => {
+  it("buffers the previewed fee like the plain borrow flow", () => {
+    expect(compositeFeeBudget({ feeFree: false, previewFee: 101n })).toBe(withFeeBuffer(101n));
+  });
+  it("is zero on a fee-free market and falls back to the upper bound without a preview", () => {
+    expect(compositeFeeBudget({ feeFree: true, previewFee: 101n })).toBe(0n);
+    expect(compositeFeeBudget({ feeFree: false, upperBound: 500n })).toBe(500n);
+    expect(compositeFeeBudget({ feeFree: false })).toBe(0n);
   });
 });

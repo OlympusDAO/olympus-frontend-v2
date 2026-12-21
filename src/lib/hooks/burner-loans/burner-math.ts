@@ -260,3 +260,21 @@ export function feeBudgetUpperBound(
     (valueUsd * 10n ** BigInt(risk.collateralDecimals)) / prices.collateralUsdPrice;
   return ceilDiv(inCollateral * bps, BPS);
 }
+
+/**
+ * Fee funding and `maxFee` for a Composites borrow: the previewed fee with the same buffer the
+ * plain borrow uses, the upper bound before a preview exists, nothing on a fee-free market.
+ */
+export function compositeFeeBudget({
+  feeFree,
+  previewFee,
+  upperBound,
+}: {
+  feeFree: boolean;
+  previewFee?: bigint;
+  upperBound?: bigint;
+}): bigint {
+  if (feeFree) return 0n;
+  if (previewFee !== undefined) return withFeeBuffer(previewFee);
+  return upperBound ?? 0n;
+}

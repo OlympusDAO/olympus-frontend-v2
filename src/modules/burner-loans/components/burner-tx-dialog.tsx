@@ -184,7 +184,7 @@ export function BurnerTxDialog({
           <Button
             className="w-full"
             size="lg"
-            disabled={sequence.isBusy || blocked || !sequence.current}
+            disabled={sequence.isBusy || blocked || !sequence.current || !sequence.isReady}
             onClick={sequence.runNext}
           >
             {sequence.isBusy ? (

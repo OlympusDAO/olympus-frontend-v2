@@ -11,7 +11,7 @@ import { useBurnerLoansContracts } from "@/lib/hooks/burner-loans/useBurnerLoans
 import type { BurnerPosition } from "@/lib/hooks/burner-loans/useBurnerLoansPositions";
 import { useTxSequence, type SequenceStep } from "@/lib/hooks/burner-loans/useTxSequence";
 import { burnerCalls } from "@/lib/hooks/burner-loans/burner-calls";
-import { healthFactor, maxIn, minOut } from "@/lib/hooks/burner-loans/burner-math";
+import { healthFactor, maxIn } from "@/lib/hooks/burner-loans/burner-math";
 import { encodePath } from "@/lib/hooks/burner-loans/composites-encode";
 import {
   closeWithCollateral,
@@ -23,6 +23,7 @@ import { useCompositeSteps } from "@/lib/hooks/burner-loans/useCompositeSteps";
 import { useSwapQuote } from "@/lib/hooks/burner-loans/useSwapQuote";
 import { cn } from "@/lib/utils";
 import { getTokenAddress, TokenName } from "@/lib/tokens";
+import { useFrozenWhile } from "@/lib/hooks/burner-loans/useFrozenWhile";
 import { BurnerTxDialog } from "./burner-tx-dialog";
 import { ProjectedPosition } from "./projected-position";
 import { PriceRiskChart } from "./price-risk-chart";
@@ -109,7 +110,14 @@ export function RepayForm({
       : buyBack.quote !== undefined
         ? 0n
         : undefined;
-  const usdeMinBack = usdeBack !== undefined ? minOut(usdeBack, slippageBps) : undefined;
+  // The buy-back may spend at most its quote plus slippage; the rest is what's guaranteed back.
+  const buyBackMaxIn = buyBack.quote !== undefined ? maxIn(buyBack.quote, slippageBps) : undefined;
+  const usdeMinBack =
+    buyBackMaxIn !== undefined
+      ? position.collateral > buyBackMaxIn
+        ? position.collateral - buyBackMaxIn
+        : 0n
+      : undefined;
   const { data: lenderDai } = useReadContract({
     address: dai,
     abi: erc20Abi,
@@ -140,12 +148,12 @@ export function RepayForm({
             withdrawCredit: withdraw ? position.collateral : undefined,
           })
         : undefined;
-    return usdeMinBack !== undefined
+    return buyBackMaxIn !== undefined
       ? closeWithCollateral(ctx, {
           debtOhm: position.debtOhm,
           collateralCredit: position.collateral,
           flashDai,
-          usdeMinBack,
+          buyBackMaxIn,
         })
       : undefined;
   }, [
@@ -160,7 +168,7 @@ export function RepayForm({
     usdeMaxIn,
     amount,
     withdraw,
-    usdeMinBack,
+    buyBackMaxIn,
     flashDai,
   ]);
   const composite = useCompositeSteps({
@@ -253,7 +261,7 @@ export function RepayForm({
     return list;
   }, [open]);
   const steps = payWith === "ohm" ? legacySteps : composite.steps;
-  const sequence = useTxSequence(steps, { safe: composite.isSafe });
+  const sequence = useTxSequence(steps, { safe: composite.isSafe, ready: !!composite.route });
 
   // Frozen with the steps: once the repay lands the live debt is 0, which would flip isFull.
   // biome-ignore lint/correctness/useExhaustiveDependencies: rebuilt only on open/close
@@ -282,6 +290,46 @@ export function RepayForm({
   const health = market.prices
     ? healthFactor(remainingCollateral, remainingDebt, market.prices, market.risk)
     : undefined;
+
+  // The dialog shows the bounds in the batch it froze on open, not live quotes.
+  const reviewRows = useFrozenWhile(
+    [
+      { label: "Repay", value: `${formatOhm(amount)} OHM`, emphasis: true },
+      ...(payWith === "usde" && usdeMaxIn !== undefined
+        ? [
+            {
+              label: "Pay at most",
+              value: `${formatAmount(usdeMaxIn, market.decimals)} ${market.symbol}`,
+            },
+          ]
+        : []),
+      ...(closing
+        ? [
+            {
+              label: "Flash loan",
+              value: `${formatAmount(flashDai, 18)} DAI, repaid in the same transaction`,
+            },
+            {
+              label: "You get back at least",
+              value:
+                usdeMinBack !== undefined
+                  ? `${formatAmount(usdeMinBack, market.decimals)} ${market.symbol}`
+                  : "—",
+            },
+          ]
+        : []),
+      { label: "Debt after", value: `${formatOhm(remainingDebt)} OHM` },
+      ...(withdraw && !closing
+        ? [
+            {
+              label: "Withdraw",
+              value: `${formatAmount(position.collateral, market.decimals)} ${market.symbol}`,
+            },
+          ]
+        : [{ label: "Health factor after", value: formatHealth(health) }]),
+    ],
+    open,
+  );
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
@@ -452,41 +500,7 @@ export function RepayForm({
             ? undefined
             : `Swaps revert if the price moves more than ${slippageBps / 100}%.`
         }
-        rows={[
-          { label: "Repay", value: `${formatOhm(amount)} OHM`, emphasis: true },
-          ...(payWith === "usde" && usdeMaxIn !== undefined
-            ? [
-                {
-                  label: "Pay at most",
-                  value: `${formatAmount(usdeMaxIn, market.decimals)} ${market.symbol}`,
-                },
-              ]
-            : []),
-          ...(closing
-            ? [
-                {
-                  label: "Flash loan",
-                  value: `${formatAmount(flashDai, 18)} DAI, repaid in the same transaction`,
-                },
-                {
-                  label: "You get back at least",
-                  value:
-                    usdeMinBack !== undefined
-                      ? `${formatAmount(usdeMinBack, market.decimals)} ${market.symbol}`
-                      : "—",
-                },
-              ]
-            : []),
-          { label: "Debt after", value: `${formatOhm(remainingDebt)} OHM` },
-          ...(withdraw && !closing
-            ? [
-                {
-                  label: "Withdraw",
-                  value: `${formatAmount(position.collateral, market.decimals)} ${market.symbol}`,
-                },
-              ]
-            : [{ label: "Health factor after", value: formatHealth(health) }]),
-        ]}
+        rows={reviewRows}
         sequence={sequence}
         success={success}
       />

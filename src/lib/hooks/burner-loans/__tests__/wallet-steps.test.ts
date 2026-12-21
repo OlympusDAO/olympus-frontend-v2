@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Address } from "viem";
 import { depositBorrow, repayWithUsde, type FlowContext } from "../composites-flows";
-import { toWalletSteps, walletRoute, type WalletStepOptions } from "../wallet-steps";
+import {
+  REUSABLE_GRANT_SECONDS,
+  signingWindowSeconds,
+  toWalletSteps,
+  walletRoute,
+  type WalletStepOptions,
+} from "../wallet-steps";
 import type { SequenceCall } from "../useTxSequence";
 
 const ctx: FlowContext = {
@@ -88,5 +94,37 @@ describe("toWalletSteps", () => {
     expect(grant.deadline).toBe(1_700_000_000 + 259_200);
     const exec = await (steps[2] as { call: () => Promise<SequenceCall> }).call();
     expect(exec.functionName).toBe("execute");
+  });
+});
+
+const deadlineOf = (call: SequenceCall) => (call.args as unknown[])[4];
+
+describe("Safe signing time", () => {
+  it("gives a Safe batch 72 hours to collect signatures", async () => {
+    const steps = toWalletSteps(loan, options({ route: "batch", safe: true }));
+    const step = steps[0];
+    const calls = step.kind === "batch" ? await step.calls() : [];
+    expect(deadlineOf(calls[calls.length - 1])).toBe(1_700_000_000 + REUSABLE_GRANT_SECONDS);
+  });
+
+  it("gives a Safe 72 hours on actions that need no permission", async () => {
+    const repay = repayWithUsde(ctx, { repay: 5n * 10n ** 9n, usdeMaxIn: 200n * E18 });
+    const steps = toWalletSteps(repay, options({ route: "sequential", safe: true }));
+    const exec = steps[steps.length - 1] as { call: () => SequenceCall };
+    expect(deadlineOf(exec.call())).toBe(1_700_000_000 + REUSABLE_GRANT_SECONDS);
+  });
+
+  it("sizes the maturity allowance to the wallet", () => {
+    expect(signingWindowSeconds(true)).toBe(REUSABLE_GRANT_SECONDS);
+    expect(signingWindowSeconds(false)).toBe(3600);
+  });
+});
+
+describe("rebuilding steps", () => {
+  it("gives each build's signature step its own key, so a reopened dialog asks to sign again", () => {
+    const a = toWalletSteps(loan, options({}));
+    const b = toWalletSteps(loan, options({}));
+    const key = (s: typeof a) => s.find((x) => x.kind === "sign")!.key;
+    expect(key(a)).not.toBe(key(b));
   });
 });
