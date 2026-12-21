@@ -16,13 +16,13 @@ export type BondChartInput = {
   openSec: number;
   closeSec: number;
   nowSec: number;
-  /** Price where the drawn history starts: at open, or at historyFromSec. */
   openPrice: number;
   /**
-   * When purchases aren't indexed, the history starts at the last purchase
-   * (lastDecay), the earliest point the chain can still price.
+   * Sales happened but their times aren't indexed (no indexer on this chain,
+   * or it's behind). The chain only gives the state now, so the chart draws
+   * from now and leaves the past blank rather than guess.
    */
-  historyFromSec?: number;
+  historyUnknown?: boolean;
   floor: number;
   /** Price a buyer pays now (marketPrice, floored). */
   bondNow: number;
@@ -49,11 +49,11 @@ export type BondChartHover =
   | {
       kind: "past" | "projected";
       t: number;
-      /** Undefined before the drawn history starts. */
+      /** Undefined, with soldOhm, when the history isn't known. */
       bond?: number;
       spot?: number;
       discount?: number;
-      soldOhm: number;
+      soldOhm?: number;
     };
 
 export type BondChartModel = {
@@ -96,14 +96,14 @@ export function buildBondChartModel(input: BondChartInput): BondChartModel {
   const onFloor = input.bondNow <= floor;
 
   // ── Bond price so far ────────────────────────────────
-  const historyFrom = Math.max(openSec, input.historyFromSec ?? openSec);
-  const bondPath: ChartPoint[] = [{ t: historyFrom, p: input.openPrice }];
+  const unknown = input.historyUnknown === true;
+  const bondPath: ChartPoint[] = unknown ? [] : [{ t: openSec, p: input.openPrice }];
   for (const p of purchases) {
     bondPath.push({ t: p.timeSec, p: p.pricePaid });
     if (p.priceAfter !== undefined) bondPath.push({ t: p.timeSec, p: p.priceAfter });
   }
   let onFloorSinceSec: number | undefined;
-  if (onFloor) {
+  if (onFloor && !unknown) {
     // Where the line from the last point down to the unclamped price now crosses the floor.
     const last = bondPath[bondPath.length - 1];
     const drop = last.p - input.bondNowUnclamped;
@@ -169,7 +169,7 @@ export function buildBondChartModel(input: BondChartInput): BondChartModel {
   }
 
   // ── OHM sold vs an even pace ─────────────────────────
-  const sold: { t: number; cumOhm: number }[] = [{ t: openSec, cumOhm: 0 }];
+  const sold: { t: number; cumOhm: number }[] = unknown ? [] : [{ t: openSec, cumOhm: 0 }];
   let cum = 0;
   for (const p of purchases) {
     cum += p.payoutOhm;
@@ -177,8 +177,7 @@ export function buildBondChartModel(input: BondChartInput): BondChartModel {
   }
   if (input.soldOhm !== undefined && input.soldOhm > cum + 1e-9) {
     cum = input.soldOhm;
-    // Unindexed sales all happened by the last purchase; otherwise the indexer is just behind.
-    sold.push({ t: input.historyFromSec !== undefined ? historyFrom : nowSec, cumOhm: cum });
+    sold.push({ t: nowSec, cumOhm: cum });
   }
   const duration = closeSec - openSec;
   const evenPaceNow =
@@ -191,7 +190,7 @@ export function buildBondChartModel(input: BondChartInput): BondChartModel {
 
   // ── Y domain ─────────────────────────────────────────
   const prices = [
-    input.openPrice,
+    ...(unknown ? [] : [input.openPrice]),
     floor,
     input.bondNow,
     ...purchases.flatMap((p) => [p.pricePaid, p.priceAfter ?? p.pricePaid]),
@@ -213,8 +212,8 @@ export function buildBondChartModel(input: BondChartInput): BondChartModel {
     }
     if (nearest) return { kind: "purchase", purchase: nearest };
     if (t <= nowSec) {
-      const soldOhm = t >= historyFrom && input.historyFromSec !== undefined ? cum : soldAt(t);
-      if (t < historyFrom) return { kind: "past", t, bond: undefined, soldOhm };
+      if (unknown && t < nowSec) return { kind: "past", t };
+      const soldOhm = soldAt(t);
       const bond = valueAt(bondPath, t) ?? input.bondNow;
       const inSpotRange = spotPath.length > 0 && t >= spotPath[0].t;
       const spot = inSpotRange ? valueAt(spotPath, t) : undefined;

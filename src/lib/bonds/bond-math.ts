@@ -69,9 +69,10 @@ export function projectBondPrice(args: ProjectionArgs, tSec: number): number {
 }
 
 /**
- * Price at lastDecay, before any decay: the price right after the last
- * purchase, or the opening price when nobody has bought. Undefined once the
- * debt has fully decayed, since nothing is left to scale back up.
+ * Price at lastDecay, before any decay. Before the first sale that's the
+ * opening price. After one it isn't a real moment: each purchase moves
+ * lastDecay forward by its size (BondBaseSDA._decayAndGetPrice), not to its
+ * time. Undefined once the debt has fully decayed.
  */
 export function priceAtLastDecay(args: ProjectionArgs): number | undefined {
   const shareNow = debtShare(args, args.nowSec);

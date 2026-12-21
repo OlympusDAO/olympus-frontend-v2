@@ -43,10 +43,16 @@ export function BondPaceStrip({
   const scaleTop = windowed ? Math.min(cap, Math.max(paceEndOhm, model.soldNow * 1.1, 1e-9)) : cap;
   const y = (v: number) => top + (1 - v / scaleTop) * plotH;
 
-  let line = `M${x(model.sold[0].t)} ${y(0)}`;
-  for (const s of model.sold.slice(1)) line += `H${x(s.t)}V${y(s.cumOhm)}`;
-  line += `H${nowX}`;
-  const area = `${line}V${y(0)}H${x(model.sold[0].t)}Z`;
+  // With no known sales history the model gives only the total now, so there's no line to draw.
+  const first = model.sold[0];
+  let line = "";
+  let area = "";
+  if (first && model.sold.length > 1) {
+    line = `M${x(first.t)} ${y(0)}`;
+    for (const s of model.sold.slice(1)) line += `H${x(s.t)}V${y(s.cumOhm)}`;
+    line += `H${nowX}`;
+    area = `${line}V${y(0)}H${x(first.t)}Z`;
+  }
   const pace = `M${padLeft} ${y(0)}L${endX} ${y(paceEndOhm)}`;
 
   const gap = model.evenPaceNow - model.soldNow;

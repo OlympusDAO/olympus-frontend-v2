@@ -198,10 +198,7 @@ export function BondPriceChart({
     hov = {
       x: x(hover.t),
       title: formatUtc(hover.t),
-      rows: [
-        { k: "Bond price", v: "Not indexed" },
-        { k: "Sold by the last purchase", v: `${fmt(hover.soldOhm, 1)} OHM` },
-      ],
+      rows: [{ k: "Bond price", v: "Not indexed" }],
     };
   } else if (hover) {
     const d = hover.discount;
@@ -220,7 +217,9 @@ export function BondPriceChart({
               ...(d !== undefined
                 ? [{ k: "Discount", v: fmtPct(d), color: discountColor(d), strong: true }]
                 : []),
-              { k: "Sold so far", v: `${fmt(hover.soldOhm, 1)} OHM` },
+              ...(hover.soldOhm !== undefined
+                ? [{ k: "Sold so far", v: `${fmt(hover.soldOhm, 1)} OHM` }]
+                : []),
             ]
           : [
               { k: "Bond price", v: `${fmt(bond, 2)} ${quoteSymbol}`, color: SAND },
@@ -253,9 +252,16 @@ export function BondPriceChart({
   const slopePerHour = remaining > 0 ? (input.bondNowUnclamped / remaining) * 3600 : 0;
   const gap = model.evenPaceNow - model.soldNow;
   const lastPurchase = input.purchases[input.purchases.length - 1];
+  const onFloorNow = bondNow <= floor;
   let caption: string;
-  if (model.onFloorSinceSec !== undefined) {
-    const idle = nowSec - (lastPurchase?.timeSec ?? input.historyFromSec ?? openSec);
+  if (input.historyUnknown) {
+    caption = `Purchases on this network aren't indexed, so the chart starts now. ${fmt(model.soldNow, 2)} OHM has sold so far.${
+      onFloorNow && disc !== undefined && disc >= 0
+        ? ` The price is on the floor, the deepest discount this market offers: ${fmtPct(disc)} under spot.`
+        : ""
+    }`;
+  } else if (model.onFloorSinceSec !== undefined) {
+    const idle = nowSec - (lastPurchase?.timeSec ?? openSec);
     caption = `Nobody has bought for ${fmtDuration(idle)}, so the price has sat on the floor since ${hhmm(model.onFloorSinceSec)} UTC.${
       disc !== undefined && disc >= 0
         ? ` That's the deepest discount this market offers: ${fmtPct(disc)} under spot right now.`

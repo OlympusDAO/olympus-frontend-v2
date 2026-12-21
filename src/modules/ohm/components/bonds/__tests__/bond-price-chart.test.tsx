@@ -1,6 +1,6 @@
 import { fireEvent } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { sampleInput, WEEK_OPEN, weekInput } from "@/lib/bonds/__tests__/chart-model.fixtures";
+import { sampleInput, weekInput } from "@/lib/bonds/__tests__/chart-model.fixtures";
 import { render, screen } from "@/test/test-utils";
 import { BondPriceChart } from "../bond-price-chart";
 
@@ -93,9 +93,12 @@ describe("BondPriceChart", () => {
       expect(screen.getByText(/of 100 OHM$/)).toBeInTheDocument();
     });
 
-    it("has no price to show before an unindexed last purchase", () => {
-      const input = { ...weekInput(), historyFromSec: WEEK_OPEN + 6 * 3600, soldOhm: 5 };
+    it("says so instead of guessing when purchases aren't indexed", () => {
+      const input = { ...weekInput(), historyUnknown: true, soldOhm: 2.35 };
       render(<BondPriceChart input={input} quoteSymbol="testUSDe" />);
+      expect(screen.getByText(/Purchases on this network aren't indexed/)).toBeInTheDocument();
+      expect(screen.queryByText(/Nobody has bought/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/On the floor for/)).not.toBeInTheDocument();
       fireEvent.mouseMove(chart(), { clientX: 60 });
       expect(screen.getByText("Not indexed")).toBeInTheDocument();
     });

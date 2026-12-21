@@ -159,7 +159,7 @@ describe("priceAtLastDecay", () => {
     floor: 28.5013,
   };
 
-  it("undoes the decay since the last purchase, or since open", () => {
+  it("undoes the decay since open before anyone buys", () => {
     expect(priceAtLastDecay(live)).toBeCloseTo(30.0086, 6);
   });
 

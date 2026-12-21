@@ -44,9 +44,11 @@ function LiveMarket({
   const nowSec = Math.min(Date.now() / 1000, market.concludesSec);
   // biome-ignore lint/correctness/useExhaustiveDependencies: nowSec moves every render; the 12s market refetch redraws the chart
   const input = useMemo<BondChartInput>(() => {
-    // Without the indexer, the chain still prices the market at lastDecay: at open, or at the last purchase.
+    // Without indexed purchases, the chain can still work out the opening price, but only
+    // until the first sale: each purchase moves lastDecay forward by its size, not to its time.
+    const unindexed = !row && purchases.length === 0;
     const fromChain =
-      row || purchases.length > 0
+      !unindexed || market.soldOhm > 0
         ? undefined
         : priceAtLastDecay({
             nowSec,
@@ -62,10 +64,7 @@ function LiveMarket({
       openPrice: row
         ? parseDecimal(row.initialPriceInQuoteToken)
         : (purchases[0]?.pricePaid ?? fromChain ?? market.price),
-      historyFromSec:
-        fromChain !== undefined && market.decay.lastDecaySec > market.startSec
-          ? market.decay.lastDecaySec
-          : undefined,
+      historyUnknown: unindexed && market.soldOhm > 0,
       floor: market.floor,
       bondNow: market.price,
       bondNowUnclamped: market.priceUnclamped,

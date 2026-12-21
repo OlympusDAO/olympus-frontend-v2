@@ -185,15 +185,15 @@ describe("BondsPage", () => {
       s.markets = [unindexed(day(8, 9), 0)];
       render(<BondsPage />);
       expect(s.chartInput?.openPrice).toBeCloseTo(30, 6);
-      expect(s.chartInput?.historyFromSec).toBeUndefined();
+      expect(s.chartInput?.historyUnknown).toBeFalsy();
     });
 
-    it("starts the history at the last purchase once someone has bought", () => {
+    it("doesn't guess at the history once someone has bought", () => {
+      // A purchase moves lastDecay forward by its size, so lastDecay isn't when it happened
       s.chainId = 11155111;
-      s.markets = [unindexed(day(8, 15), 12)];
+      s.markets = [unindexed(day(8, 13), 2.35)];
       render(<BondsPage />);
-      expect(s.chartInput?.openPrice).toBeCloseTo(30, 6);
-      expect(s.chartInput?.historyFromSec).toBe(day(8, 15));
+      expect(s.chartInput?.historyUnknown).toBe(true);
     });
   });
 

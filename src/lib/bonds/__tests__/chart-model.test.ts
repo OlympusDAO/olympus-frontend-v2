@@ -101,29 +101,32 @@ describe("buildBondChartModel", () => {
   });
 });
 
-describe("buildBondChartModel without purchase history", () => {
-  // Sold 40 OHM before 9h, but the purchases themselves aren't indexed on this network
+describe("buildBondChartModel when purchases aren't indexed", () => {
+  // 40 OHM sold at times the chain can't say; it only gives the state now
   const input = {
     ...sampleInput("bare"),
     purchases: [],
-    openPrice: 22.05,
-    historyFromSec: 9 * H,
+    historyUnknown: true,
     soldOhm: 40,
+    bondNow: 21.28,
+    bondNowUnclamped: 21.0,
   };
 
-  it("starts the bond line at the last purchase", () => {
-    const m = buildBondChartModel(input);
-    expect(m.bondPath[0]).toEqual({ t: 9 * H, p: 22.05 });
+  it("draws the bond price from now only", () => {
+    expect(buildBondChartModel(input).bondPath).toEqual([{ t: 11.67 * H, p: 21.28 }]);
   });
 
-  it("counts earlier sales at the last purchase, not now", () => {
-    const m = buildBondChartModel(input);
-    expect(m.sold.at(-1)).toEqual({ t: 9 * H, cumOhm: 40 });
+  it("doesn't guess how long the price has sat on the floor", () => {
+    expect(buildBondChartModel(input).onFloorSinceSec).toBeUndefined();
   });
 
-  it("has no bond price to show before the last purchase", () => {
+  it("shows sales as a total now, not as steps", () => {
     const m = buildBondChartModel(input);
-    expect(m.hoverAt(4 * H)).toMatchObject({ kind: "past", bond: undefined });
-    expect(m.hoverAt(10 * H)).toMatchObject({ kind: "past", soldOhm: 40 });
+    expect(m.sold).toEqual([{ t: 11.67 * H, cumOhm: 40 }]);
+    expect(m.soldNow).toBe(40);
+  });
+
+  it("has nothing to show when hovering the past", () => {
+    expect(buildBondChartModel(input).hoverAt(4 * H)).toEqual({ kind: "past", t: 4 * H });
   });
 });
