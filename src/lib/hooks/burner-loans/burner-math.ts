@@ -193,3 +193,70 @@ export function borrowForExposure(
   if (exposureBps <= 10_000 || ohmPriceInCollateral === 0n) return 0n;
   return (equity * BigInt(exposureBps - 10_000) * OHM_UNIT) / (BPS * ohmPriceInCollateral);
 }
+
+/** Collateral after selling `borrow` OHM at `ohmToCollateral` (collateral units per OHM) less slippage. */
+export function leverageCollateral(
+  collateral: bigint,
+  borrow: bigint,
+  ohmToCollateral: bigint,
+  slippageBps: number,
+): bigint {
+  return collateral + minOut((borrow * ohmToCollateral) / OHM_UNIT, slippageBps);
+}
+
+/**
+ * Largest extra OHM to borrow when the borrowed OHM is sold back into collateral, keeping
+ * health at or above 1. Binary search: health falls monotonically as the borrow grows.
+ */
+export function maxLeverageBorrow({
+  collateral,
+  debtOhm,
+  ohmToCollateral,
+  slippageBps,
+  prices,
+  risk,
+}: {
+  collateral: bigint;
+  debtOhm: bigint;
+  ohmToCollateral: bigint;
+  slippageBps: number;
+  prices: PriceSnapshot;
+  risk: RiskParams;
+}): bigint {
+  const healthy = (b: bigint) => {
+    const h = healthFactor(
+      leverageCollateral(collateral, b, ohmToCollateral, slippageBps),
+      debtOhm + b,
+      prices,
+      risk,
+    );
+    return h === undefined || h >= WAD;
+  };
+  let lo = 0n;
+  let hi = 10n ** 18n; // 1e9 OHM: far above any market cap
+  if (!healthy(lo)) return 0n;
+  while (hi - lo > 1n) {
+    const mid = (lo + hi) / 2n;
+    if (healthy(mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * Upper bound on a borrow fee, in collateral units, for when Previews can't quote it (the
+ * collateral isn't on-chain yet). Every slope at its maximum. Unused budget is refunded.
+ */
+export function feeBudgetUpperBound(
+  borrow: bigint,
+  prices: PriceSnapshot,
+  risk: RiskParams,
+  fee: { baseFeeBps: number; preKinkSlopeBps: number; postKinkSlopeBps: number },
+): bigint {
+  const bps = BigInt(fee.baseFeeBps + fee.preKinkSlopeBps + fee.postKinkSlopeBps);
+  if (bps === 0n || prices.collateralUsdPrice === 0n) return 0n;
+  const valueUsd = (borrow * prices.ohmUsdPrice) / OHM_UNIT;
+  const inCollateral =
+    (valueUsd * 10n ** BigInt(risk.collateralDecimals)) / prices.collateralUsdPrice;
+  return ceilDiv(inCollateral * bps, BPS);
+}
