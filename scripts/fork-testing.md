@@ -111,3 +111,56 @@ giving the bridge the OHM the pool would have minted or released.
 To test the Safe flow, connect as a Safe that exists on the fork, such as the DAO MS. Its code and
 `getThreshold` are what mark it as a Safe. Have its owners call `approveHash` and `execTransaction`,
 impersonated, to execute a proposal.
+
+# Burner Loans — Local Fork Testing
+
+Burner Loans isn't on mainnet yet, so its mainnet addresses in `src/lib/contracts.ts` are empty and
+the pages show "isn't live on this network". It is deployed on Sepolia (olympus-v3 PR #380): run with
+`VITE_TESTNET_MODE=true` to use it. To test writes on a Sepolia fork, point the app at it with
+`VITE_SEPOLIA_RPC_URL=http://localhost:8546` (dev builds only). Sepolia's OHM/USD feed is a mock the
+DAO Safe refreshes by hand; when it's older than PRICE allows, prices read as unavailable and
+borrowing is blocked. On a fork, call `setTimestamp(uint256)` with the block timestamp on the feed
+(`0x999c2635Ea6Cd0cA5aBF893602C0290761d6ea27`) as the Safe. The Safe can also mint testUSDe with
+`mint(address,uint256)`.
+
+For mainnet, to test against a fork with the contracts deployed and launched,
+pass their addresses through `VITE_CONTRACT_OVERRIDES` (dev builds only):
+
+```bash
+VITE_MAINNET_RPC_URL=http://localhost:8545 \
+VITE_CONTRACT_OVERRIDES='{"BURNER_LOANS_CORE":"0x…","BURNER_LOANS_COLLATERAL":"0x…","BURNER_LOANS_DEBT":"0x…","BURNER_LOANS_LENS":"0x…","BURNER_LOANS_CONFIG":"0x…","BURNER_LOANS_INVENTORY":"0x…","BURNER_LOANS_RISK":"0x…"}' \
+pnpm dev
+```
+
+Notes:
+
+- Every approval goes to Core (USDe for deposits, OHM for repay), not to the contract being called.
+- Due dates are judged against block time, so `evm_increaseTime` + `evm_mine` moves a loan to due
+  soon or past due. The page re-reads the block every 30 seconds, or on reload.
+- Chainlink feeds go stale after a time warp (ETH/USD allows 1 hour), which breaks PRICE. Replace
+  the feeds PRICE reads with ones that report `block.timestamp` as `updatedAt` before warping.
+- Lens reads a cached OHM/USDe price for up to 300 seconds. Call `PriceCache.cachePrice(OHM, USDe)`
+  after moving a price feed to see the change right away.
+
+## Composites (Sepolia)
+
+Composites runs several Burner Loans steps in one transaction, with optional Uniswap swaps and a DAI
+flash loan. The app uses it for deposit + borrow, borrow → USDe, leverage, repay with USDe and
+close with collateral.
+
+- How a wallet runs it depends on the wallet:
+  - A plain wallet approves the token, signs a one-time permission (EIP-712, free), then sends
+    `executeWithGrant`.
+  - A Safe, or any account with code that supports `wallet_sendCalls`, sends one batch:
+    approvals, `Auth.approveGrant` (one-time) and `Composites.execute`.
+  - A Safe that can't batch approves, then grants a 72-hour permission, then executes, as three
+    Safe transactions.
+- Accounts with an EIP-7702 delegation have code, so Auth checks their signature through ERC-1271
+  and a plain signed permission fails with `OperatorAuth_InvalidSignature`. They take the batch
+  path when the wallet batches. Test the plain-wallet path with a fresh key that has no code.
+- Sepolia's flash lender reports an unlimited `maxFlashLoan` but holds only about 100 DAI. Leverage
+  and close with collateral need more than that for most sizes, and the app blocks them past the
+  lender's balance. On a fork, send it DAI (for example from the DAI/USDe pool, impersonated) to
+  test larger amounts.
+- Swap routes are fixed per chain in `composites-config.ts`: OHM/USDe and DAI/USDe 0.3% pools on
+  Uniswap V3, with OHM ↔ DAI routed through USDe. Quotes come from QuoterV2.

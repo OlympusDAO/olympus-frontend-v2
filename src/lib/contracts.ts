@@ -53,6 +53,17 @@ export enum ContractName {
   PRICE = "PRICE",
   EMISSION_MANAGER = "EMISSION_MANAGER",
 
+  // Burner Loans
+  BURNER_LOANS_CORE = "BURNER_LOANS_CORE",
+  BURNER_LOANS_COLLATERAL = "BURNER_LOANS_COLLATERAL",
+  BURNER_LOANS_DEBT = "BURNER_LOANS_DEBT",
+  BURNER_LOANS_LENS = "BURNER_LOANS_LENS",
+  BURNER_LOANS_CONFIG = "BURNER_LOANS_CONFIG",
+  BURNER_LOANS_INVENTORY = "BURNER_LOANS_INVENTORY",
+  BURNER_LOANS_RISK = "BURNER_LOANS_RISK",
+  BURNER_LOANS_COMPOSITES = "BURNER_LOANS_COMPOSITES",
+  BURNER_LOANS_AUTH = "BURNER_LOANS_AUTH",
+
   // Governance
   GOVERNOR_BRAVO = "GOVERNOR_BRAVO",
 
@@ -185,6 +196,37 @@ export const CONTRACTS: ContractAddresses = {
     [sepolia.id]: "0x84785E392BfD02F97A9b84F85d86DEc11933ef81",
   },
 
+  // ── Burner Loans ─────────────────────────────────────
+  // Sepolia from olympus-v3 PR #380 (src/scripts/env.json). Mainnet isn't deployed yet; for local
+  // fork testing, set VITE_CONTRACT_OVERRIDES in a dev build (see scripts/fork-testing.md).
+  [ContractName.BURNER_LOANS_CORE]: {
+    [sepolia.id]: "0xAF11C130A234331a8FE249D02eA2cee0a5c29DAF",
+  },
+  [ContractName.BURNER_LOANS_COLLATERAL]: {
+    [sepolia.id]: "0xcD613B9689659a575B09fDcE94B2D69e5cB6C6e3",
+  },
+  [ContractName.BURNER_LOANS_DEBT]: {
+    [sepolia.id]: "0x0cC87D3a68ccE62274FD3BE70dF89f9Ae5A76655",
+  },
+  [ContractName.BURNER_LOANS_LENS]: {
+    [sepolia.id]: "0x60Ee7722ecE45871384416A99E4D3ED726d68C60",
+  },
+  [ContractName.BURNER_LOANS_CONFIG]: {
+    [sepolia.id]: "0x0cD26fd28bbCDa9d697912c96A24DE5b9421F81d",
+  },
+  [ContractName.BURNER_LOANS_INVENTORY]: {
+    [sepolia.id]: "0xBEf803ea1b0a4502608fA7dCC618fff4bB985361",
+  },
+  [ContractName.BURNER_LOANS_RISK]: {
+    [sepolia.id]: "0x6B62bAd479643b998CF41D1B0aa6568F73A18215",
+  },
+  [ContractName.BURNER_LOANS_COMPOSITES]: {
+    [sepolia.id]: "0x38d8fc4f435c31bEFAa432A24D4FF7FED635ce9E",
+  },
+  [ContractName.BURNER_LOANS_AUTH]: {
+    [sepolia.id]: "0xb41D0a236A8653AB1Ba2aF4ea58e857dAC6AF991",
+  },
+
   // ── Governance ───────────────────────────────────────
   [ContractName.GOVERNOR_BRAVO]: {
     [mainnet.id]: "0x0941233c964e7d7Efeb05D253176E5E634cEFfcD",
@@ -240,12 +282,42 @@ export const CONTRACTS: ContractAddresses = {
 };
 
 /**
+ * Dev-only mainnet address overrides for contracts deployed on a local fork, e.g.
+ * `VITE_CONTRACT_OVERRIDES='{"BURNER_LOANS_CORE":"0x…"}'`. Ignored in production builds.
+ */
+export function parseContractOverrides(
+  raw: string | undefined,
+): Partial<Record<ContractName, Address>> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return {};
+    const overrides: Partial<Record<ContractName, Address>> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (key in CONTRACTS && typeof value === "string" && /^0x[0-9a-fA-F]{40}$/.test(value)) {
+        overrides[key as ContractName] = value as Address;
+      }
+    }
+    return overrides;
+  } catch {
+    return {};
+  }
+}
+
+const DEV_MAINNET_OVERRIDES = import.meta.env.DEV
+  ? parseContractOverrides(import.meta.env.VITE_CONTRACT_OVERRIDES)
+  : {};
+
+/**
  * Look up a contract address on a specific chain.
  */
 export function getContractAddress(
   contractName: ContractName,
   chainId: number,
 ): Address | undefined {
+  if (chainId === mainnet.id && DEV_MAINNET_OVERRIDES[contractName]) {
+    return DEV_MAINNET_OVERRIDES[contractName];
+  }
   return CONTRACTS[contractName][chainId];
 }
 
