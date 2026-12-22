@@ -11,6 +11,7 @@ export const DEFILLAMA_POOLS = {
 
 // Map treasury asset LP names to DeFiLlama pool IDs (for fee APY lookup).
 export const LP_POOL_MAP: Record<string, string> = {
+  "UniswapV3 OHM-sUSDe": "6fd61a14-75c7-5b87-9eb6-598bf01d5591",
   "UniswapV3 OHM-sUSDS": "0cc155d9-0e7f-4bdd-b07e-0a09e34b9af0",
   // Current indexer label and historical label refer to the same 0.3% pool.
   "UniswapV3 0.3% WETH-OHM": "dea7e764-1c6a-4d51-bb35-5f428fc85b57",

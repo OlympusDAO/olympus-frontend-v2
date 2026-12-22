@@ -254,4 +254,135 @@ describe("useMonoCoolerCalculations", () => {
       expect(result.current.additionalBorrowingAvailable).toBe(expected);
     });
   });
+
+  // Available (what the Borrow Max button fills), the collateral auto-fill and the
+  // 100% slider must all land on the same amount, or Max appears to "lower" the borrow.
+  describe("max borrow agrees across Available, collateral auto-fill and slider", () => {
+    const ONE = parseUnits("1", 18);
+    const ltv = mockPosition.maxOriginationLtv; // 0.7 USDS per gOHM
+    const hourInterest = (debt: bigint) =>
+      (debt * parseUnits((500 / 10000 / 8760).toFixed(18), 18)) / 10n ** 18n;
+
+    it("no loan: Available follows the collateral entered, not the wallet balance", () => {
+      const { result } = renderHookWithProviders(() =>
+        useMonoCoolerCalculations({ isRepayMode: false }),
+      );
+
+      // Wallet holds 100 gOHM (mocked); nothing entered yet, so nothing is borrowable.
+      expect(result.current.additionalBorrowingAvailable).toBe(0n);
+
+      act(() => {
+        result.current.handleCollateralChange(ONE);
+      });
+
+      expect(result.current.additionalBorrowingAvailable).toBe(ltv);
+      expect(result.current.borrowAmount).toBe(result.current.additionalBorrowingAvailable);
+    });
+
+    it("loan with spare room: collateral auto-fill includes the existing room", () => {
+      // 10 gOHM can originate 7 USDS; 5 borrowed leaves 2 of room.
+      const loan = { collateral: parseUnits("10", 18), debt: parseUnits("5", 18) };
+      const { result } = renderHookWithProviders(() =>
+        useMonoCoolerCalculations({ loan, isRepayMode: false }),
+      );
+
+      act(() => {
+        result.current.handleCollateralChange(ONE);
+      });
+
+      const expected = parseUnits("7.7", 18) - loan.debt - hourInterest(loan.debt);
+      expect(result.current.additionalBorrowingAvailable).toBe(expected);
+      expect(result.current.borrowAmount).toBe(expected);
+    });
+
+    it("loan over the origination limit: auto-fill does not exceed Available", () => {
+      // 10 gOHM can originate 7 USDS; interest has pushed debt to 7.25.
+      const loan = { collateral: parseUnits("10", 18), debt: parseUnits("7.25", 18) };
+      const { result } = renderHookWithProviders(() =>
+        useMonoCoolerCalculations({ loan, isRepayMode: false }),
+      );
+
+      act(() => {
+        result.current.handleCollateralChange(ONE);
+      });
+
+      const expected = parseUnits("7.7", 18) - loan.debt - hourInterest(loan.debt);
+      expect(result.current.additionalBorrowingAvailable).toBe(expected);
+      expect(result.current.borrowAmount).toBe(expected);
+      expect(result.current.borrowAmount).toBeLessThan(ltv);
+    });
+
+    it("loan: slider at 100% lands on Available", () => {
+      const loan = { collateral: parseUnits("10", 18), debt: parseUnits("5", 18) };
+      const { result } = renderHookWithProviders(() =>
+        useMonoCoolerCalculations({ loan, isRepayMode: false }),
+      );
+
+      act(() => {
+        result.current.handleCollateralChange(ONE);
+      });
+      act(() => {
+        result.current.handleLtvChange(50);
+      });
+      act(() => {
+        result.current.handleLtvChange(100);
+      });
+
+      expect(result.current.borrowAmount).toBe(result.current.additionalBorrowingAvailable);
+    });
+
+    it("no loan: Max adds the whole wallet gOHM and borrows the most it supports", () => {
+      const { result } = renderHookWithProviders(() =>
+        useMonoCoolerCalculations({ isRepayMode: false }),
+      );
+      const wallet = parseUnits("100", 18); // mocked wallet gOHM balance
+
+      expect(result.current.maxBorrowWithWallet).toBe(parseUnits("70", 18));
+
+      act(() => {
+        result.current.handleMaxBorrow();
+      });
+
+      expect(result.current.collateralAmount).toBe(wallet);
+      expect(result.current.borrowAmount).toBe(parseUnits("70", 18));
+      expect(result.current.borrowAmount).toBe(result.current.additionalBorrowingAvailable);
+    });
+
+    it("loan over the limit: Max nets the existing debt and adds the wallet gOHM", () => {
+      const loan = { collateral: parseUnits("10", 18), debt: parseUnits("7.25", 18) };
+      const { result } = renderHookWithProviders(() =>
+        useMonoCoolerCalculations({ loan, isRepayMode: false }),
+      );
+
+      // (10 + 100) * 0.7 - 7.25 - 1h interest
+      const expected = parseUnits("77", 18) - loan.debt - hourInterest(loan.debt);
+      expect(result.current.maxBorrowWithWallet).toBe(expected);
+
+      act(() => {
+        result.current.handleMaxBorrow();
+      });
+
+      expect(result.current.collateralAmount).toBe(parseUnits("100", 18));
+      expect(result.current.borrowAmount).toBe(expected);
+      expect(result.current.borrowAmount).toBe(result.current.additionalBorrowingAvailable);
+    });
+
+    it("no loan: slider at 100% lands on Available", () => {
+      const { result } = renderHookWithProviders(() =>
+        useMonoCoolerCalculations({ isRepayMode: false }),
+      );
+
+      act(() => {
+        result.current.handleCollateralChange(ONE);
+      });
+      act(() => {
+        result.current.handleLtvChange(50);
+      });
+      act(() => {
+        result.current.handleLtvChange(100);
+      });
+
+      expect(result.current.borrowAmount).toBe(result.current.additionalBorrowingAvailable);
+    });
+  });
 });

@@ -15,7 +15,7 @@ export function OverviewCoolerLoans() {
   const interestRate = cooler?.interestRate ?? 0.5;
 
   return (
-    <Card className="p-5">
+    <Card className="flex flex-col p-5">
       {/* Header */}
       <div className=" flex items-center justify-between">
         <TooltipInfo title="Cooler Loans allow gOHM holders to borrow stablecoins at a fixed APR with no liquidation risk up to LTV.">
@@ -45,7 +45,7 @@ export function OverviewCoolerLoans() {
         />
       </div>
 
-      <div className="mt-4">
+      <div className="mt-auto pt-4">
         <Button
           variant="secondary"
           size="md"

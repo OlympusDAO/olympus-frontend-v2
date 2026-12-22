@@ -7,9 +7,9 @@ vi.mock("@/lib/treasury-subgraph-client", () => ({
 }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: (options: unknown) => options }));
 
-async function query() {
+async function query(days = 7) {
   // biome-ignore lint/correctness/useHookAtTopLevel: useQuery is mocked to expose its query function.
-  const options = useTreasuryHistory() as unknown as { queryFn: () => Promise<unknown> };
+  const options = useTreasuryHistory(days) as unknown as { queryFn: () => Promise<unknown> };
   return options.queryFn();
 }
 
@@ -44,13 +44,21 @@ describe("Pulse total backing", () => {
       },
     ]);
     expect(getDailyMetrics).toHaveBeenCalledWith(
-      expect.objectContaining({ includeRecords: true, autoPaginate: true }),
+      expect.objectContaining({ includeRecords: true, autoPaginate: false }),
     );
   });
 
   it("does not fall back to gross market value when records are missing", async () => {
     getDailyMetrics.mockResolvedValue([{ ...row, treasuryMarketValueRecords: undefined }]);
     await expect(query()).rejects.toThrow("Treasury asset records are required");
+  });
+
+  it("paginates multi-year ranges beyond the daily API limit", async () => {
+    getDailyMetrics.mockResolvedValue([]);
+    await query(1825);
+    expect(getDailyMetrics).toHaveBeenCalledWith(
+      expect.objectContaining({ includeRecords: true, autoPaginate: true }),
+    );
   });
 
   it("handles zero backed supply", async () => {
