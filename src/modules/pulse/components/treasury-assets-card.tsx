@@ -9,6 +9,7 @@ import { useCoolerMetrics } from "@/modules/pulse/hooks/useCoolerMetrics";
 import { TooltipInfo } from "@/components/ui/tooltip.tsx";
 import { ProtocolDataSource } from "@/modules/pulse/components/protocol-data-source.tsx";
 import { COOLER_APR } from "@/lib/constants";
+import { isMusdepHolding } from "@/modules/pulse/utils/mellow-holdings";
 
 const PERCENT_FORMAT = {
   style: "decimal",
@@ -26,6 +27,7 @@ interface Slice {
 function buildSlices(
   coolerBorrowed: number,
   coolerApy: number,
+  musdepValue: number,
   susdeValue: number,
   susdeApy: number,
   susdsValue: number,
@@ -41,6 +43,7 @@ function buildSlices(
       color: "rgba(137, 121, 255, 1)",
       apy: coolerApy,
     },
+    { name: "MUSDep", value: musdepValue, color: "rgba(43, 165, 143, 1)", apy: null },
     { name: "sUSDe", value: susdeValue, color: "rgba(255, 146, 138, 1)", apy: susdeApy },
     { name: "LP positions", value: lpTotal, color: "rgba(60, 195, 223, 1)", apy: lpApy },
     { name: "sUSDS", value: susdsValue, color: "rgba(255, 174, 76, 1)", apy: susdsApy },
@@ -89,6 +92,9 @@ export function TreasuryAssetsCard() {
     ? cooler.monoDebt + cooler.v1Principal + cooler.v1Interest
     : coolerReceivablesFromReserves;
   const coolerApy = cooler?.interestRate ?? COOLER_APR * 100;
+  const musdepValue = (reserves?.holdings ?? [])
+    .filter((h) => isMusdepHolding(h.token))
+    .reduce((sum, h) => sum + h.value, 0);
   const susdeValue = reserves?.susdeValue ?? 0;
   const susdeApy = yields?.susdeApy ?? 0;
   const susdsValue = reserves?.susdsValue ?? 0;
@@ -100,12 +106,13 @@ export function TreasuryAssetsCard() {
       ? lpPositions.reduce((sum, p) => sum + p.value * (yields.lpApys[p.name] ?? 0), 0) / lpTotal
       : null;
   const freeReserves = treasuryMarketValue - coolerBorrowed;
-  const namedAssetsTotal = coolerBorrowed + susdeValue + susdsValue + lpTotal;
+  const namedAssetsTotal = coolerBorrowed + musdepValue + susdeValue + susdsValue + lpTotal;
   const otherValue = Math.max(treasuryMarketValue - namedAssetsTotal, 0);
 
   const slices = buildSlices(
     coolerBorrowed,
     coolerApy,
+    musdepValue,
     susdeValue,
     susdeApy,
     susdsValue,
