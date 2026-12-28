@@ -12,6 +12,10 @@ const state = vi.hoisted(() => ({
   route: { status: "available" } as Record<string, unknown>,
   feeCalls: [] as Array<{ recipientAddress?: string }>,
   nativeFee: 1000n as bigint | undefined,
+  nativeBalance: 10n ** 18n,
+  balanceFailed: false,
+  checkingBalance: false,
+  refetch: vi.fn(),
   feeError: null as Error | null,
   chainId: 1,
   walletKind: "eoa",
@@ -23,7 +27,12 @@ vi.mock("wagmi", () => ({
   useAccount: () => ({ address: state.address, isConnected: !!state.address }),
   useChainId: () => state.chainId,
   useSwitchChain: () => ({ switchChain: vi.fn() }),
-  useBalance: () => ({ data: { value: 10n ** 18n } }),
+  useBalance: () => ({
+    data: { value: state.nativeBalance },
+    isError: state.balanceFailed,
+    isFetching: state.checkingBalance,
+    refetch: state.refetch,
+  }),
   useBytecode: ({ chainId }: { chainId: number }) => ({
     data: chainId === 1 ? undefined : state.destinationCode,
     isFetched: true,
@@ -89,11 +98,66 @@ describe("BridgePage", () => {
     state.route = { status: "available" };
     state.feeCalls = [];
     state.nativeFee = 1000n;
+    state.nativeBalance = 10n ** 18n;
+    state.balanceFailed = false;
+    state.checkingBalance = false;
+    state.refetch.mockReset();
     state.feeError = null;
     state.chainId = 1;
     state.walletKind = "eoa";
     state.isSafeApp = false;
     state.destinationCode = undefined;
+  });
+
+  it.each([
+    [1, "ethereum"],
+    [42161, "arbitrum"],
+    [8453, "base"],
+    [10, "optimism"],
+  ] as const)("funds only the source wallet on %s and lets it recheck the balance", async (id, slug) => {
+    state.chainId = id;
+    state.nativeBalance = 900n;
+    const { rerender } = render(<BridgePage />);
+    expect(screen.queryByText(/Get ETH on/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByPlaceholderText("0.00"), "1");
+    expect(screen.getByRole("button", { name: "Insufficient ETH for Fees" })).toBeDisabled();
+    expect(screen.getByText(/0.0000000000000001 more ETH/)).toBeInTheDocument();
+    await userEvent.click(screen.getByText(/Get ETH on/));
+    expect(screen.getByText(/0\.40% fee/)).toBeInTheDocument();
+    const links = screen.getAllByRole("link");
+    const paths = ["ethereum/eth", "arbitrum/eth", "base/eth", "optimism/eth", "solana/usdc"];
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      paths
+        .filter((p) => p !== `${slug}/eth`)
+        .map((p) => `https://www.bitpont.com/bridge/${p}/${slug}/eth/`),
+    );
+    for (const link of links) expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    await userEvent.click(screen.getByRole("button", { name: "Refresh balance" }));
+    expect(state.refetch).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId("confirm-modal")).not.toBeInTheDocument();
+    state.nativeBalance = 1000n;
+    rerender(<BridgePage />);
+    expect(screen.queryByText(/Get ETH on/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bridge OHM" })).toBeEnabled();
+  });
+
+  it.each([
+    { walletKind: "unknown" },
+    { walletKind: "contract" },
+    { walletKind: "safe" },
+    { isSafeApp: true },
+    { chainId: 80094 },
+    { chainId: 4663 },
+    { feeError: new Error("fee unavailable") },
+    { balanceFailed: true },
+    { checkingBalance: true },
+    { route: { status: "loading" } },
+    { nativeFee: undefined },
+  ])("keeps funding hidden for unsupported or unverified state %o", async (overrides) => {
+    Object.assign(state, overrides, { nativeBalance: 0n });
+    render(<BridgePage />);
+    await userEvent.type(screen.getByPlaceholderText("0.00"), "1");
+    expect(screen.queryByText(/Bitpont/)).not.toBeInTheDocument();
   });
 
   it("sends to the new wallet after switching accounts", () => {

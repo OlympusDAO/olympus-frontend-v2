@@ -11,6 +11,8 @@ import { Form, FormField, FormItem } from "@/components/ui/form.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { NumberFlow } from "@/components/ui/number-flow.tsx";
 import { mainnet } from "@/lib/chains";
+import { useMockData } from "@/lib/mock/provider";
+import { BridgeFeeFunding } from "./bridge-fee-funding";
 import { useTokenAllowance } from "@/lib/hooks/useTokenAllowance.tsx";
 import { useTokenBalance } from "@/lib/hooks/useTokenBalance";
 import { useTokenPrice } from "@/lib/hooks/useTokenPrice.tsx";
@@ -76,7 +78,13 @@ export function BridgeForm({
   const { price: ohmPrice } = useTokenPrice(mainnet.id, getTokenAddress(TokenName.OHM, mainnet.id));
   const ohmToken = { balance: ohmBalance, decimals: OHM_DECIMALS, price: ohmPrice };
 
-  const { data: nativeBalance } = useBalance({
+  const mock = useMockData();
+  const {
+    data: nativeBalance,
+    refetch: refreshBalance,
+    isFetching: checkingBalance,
+    isError: balanceFailed,
+  } = useBalance({
     address,
     chainId: sourceChainId,
   });
@@ -303,6 +311,23 @@ export function BridgeForm({
         <Button type="submit" className="w-full" disabled={cta.disabled}>
           {cta.label}
         </Button>
+
+        {cta.feeShortfall !== undefined &&
+          sourceChain &&
+          ohmBalance !== undefined &&
+          walletKind === "eoa" &&
+          !isSafeApp &&
+          !mock &&
+          !isFeeLoading && (
+            <BridgeFeeFunding
+              key={sourceChainId}
+              chain={sourceChain}
+              shortfall={cta.feeShortfall}
+              checking={checkingBalance}
+              failed={balanceFailed}
+              onRefresh={() => void refreshBalance()}
+            />
+          )}
 
         {/* Info Text */}
         <p className="text-xs text-tertiary-t text-center">

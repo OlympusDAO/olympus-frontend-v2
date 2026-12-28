@@ -43,7 +43,6 @@ describe("getBridgeCta", () => {
       "none",
     ],
     ["liquidity unread", { amountStatus: "unverified" }, "Checking Bridge…", true, "none"],
-    ["no native for fee", { nativeBalance: 999n }, "Insufficient ETH for Fees", true, "none"],
     ["fee not yet read", { nativeFee: undefined }, "Estimating Fee…", true, "none"],
     [
       "no allowance",
@@ -56,6 +55,16 @@ describe("getBridgeCta", () => {
     ["ready", {}, "Bridge OHM", false, "confirm"],
   ])("%s", (_name, overrides, label, disabled, action) => {
     expect(getBridgeCta({ ...ready, ...overrides })).toEqual({ label, disabled, action });
+  });
+
+  it("reports the exact native fee shortfall without enabling a transaction", () => {
+    expect(getBridgeCta({ ...ready, nativeBalance: 999n })).toEqual({
+      label: "Insufficient ETH for Fees",
+      disabled: true,
+      action: "none",
+      feeShortfall: 1n,
+    });
+    expect(getBridgeCta({ ...ready, nativeBalance: 1000n }).feeShortfall).toBeUndefined();
   });
 
   it("puts route state ahead of a wrong network", () => {
