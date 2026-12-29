@@ -123,7 +123,11 @@ describe("BridgePage", () => {
     expect(screen.getByRole("button", { name: "Insufficient ETH for Fees" })).toBeDisabled();
     expect(screen.getByText(/0.0000000000000001 more ETH/)).toBeInTheDocument();
     await userEvent.click(screen.getByText(/Get ETH on/));
-    expect(screen.getByText(/0\.40% fee/)).toBeInTheDocument();
+    const notice = screen.getByText(/Bitpont opens in a new tab/);
+    expect(notice).toHaveTextContent(
+      /On eligible deBridge routes, Bitpont charges 0\.40% of the input/,
+    );
+    expect(notice).toHaveTextContent(/Fees and gas can exceed the shortfall/);
     const links = screen.getAllByRole("link");
     const paths = ["ethereum/eth", "arbitrum/eth", "base/eth", "optimism/eth", "solana/usdc"];
     expect(links.map((link) => link.getAttribute("href"))).toEqual(

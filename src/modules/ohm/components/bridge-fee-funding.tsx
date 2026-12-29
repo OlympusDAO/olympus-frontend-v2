@@ -49,9 +49,9 @@ export function BridgeFeeFunding({
         <details>
           <summary className="cursor-pointer">Get ETH on {chain.name} from another network</summary>
           <p className="my-2">
-            Bitpont opens in a new tab. Its 0.40% fee on the input, other costs and gas may exceed
-            the shortfall. Use your connected wallet on {chain.name} as the recipient. Check the
-            address and quote before signing.
+            Bitpont opens in a new tab. On eligible deBridge routes, Bitpont charges 0.40% of the
+            input. Fees and gas can exceed the shortfall. Use your connected wallet on {chain.name}
+            as the recipient. Check the address and quote before signing.
           </p>
           <div className="flex flex-wrap gap-3">
             {sources.map(({ path, label }) => (
