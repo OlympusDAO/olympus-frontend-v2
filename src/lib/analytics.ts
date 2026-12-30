@@ -35,6 +35,16 @@ export function applyAnalyticsConsent(choice: CookieConsent): void {
   }
 }
 
+// The app doesn't use the PostHog toolbar, so never load its script. PostHog
+// requests it as /static/toolbar.js or /static/<version>/toolbar.js. Every other
+// script it loads (session replay, surveys) passes through unchanged.
+const TOOLBAR_SCRIPT_PATH = /\/static\/(?:[^/]+\/)?toolbar\.js$/;
+
+export function skipToolbarScript(script: HTMLScriptElement): HTMLScriptElement | null {
+  const { pathname } = new URL(script.src, window.location.href);
+  return TOOLBAR_SCRIPT_PATH.test(pathname) ? null : script;
+}
+
 export function initializeAnalytics(): void {
   const consent = getStoredConsent();
   if (consent === "accept_all") {
@@ -59,6 +69,7 @@ export function initializeAnalytics(): void {
       cross_subdomain_cookie: true,
       capture_exceptions: true,
       opt_out_capturing_by_default: true,
+      prepare_external_dependency_script: skipToolbarScript,
       // Minimum recording duration (5s) is configured server-side under
       // PostHog → Project Settings → Session Replay (this version of
       // posthog-js does not expose minimumDurationMilliseconds at init).

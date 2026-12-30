@@ -15,9 +15,15 @@ export default defineConfig({
     ]),
   ],
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+      // lottie-react imports the full lottie-web player. Our animations only use
+      // the canvas renderer and no expressions, so ship the light canvas build.
+      {
+        find: /^lottie-web$/,
+        replacement: "lottie-web/build/player/lottie_light_canvas",
+      },
+    ],
   },
   build: {
     sourcemap: "hidden",
