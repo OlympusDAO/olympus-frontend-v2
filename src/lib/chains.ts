@@ -84,6 +84,7 @@ const devOptimismRpc = import.meta.env.DEV ? import.meta.env.VITE_OPTIMISM_RPC_U
 const devBaseRpc = import.meta.env.DEV ? import.meta.env.VITE_BASE_RPC_URL : undefined;
 const devBerachainRpc = import.meta.env.DEV ? import.meta.env.VITE_BERACHAIN_RPC_URL : undefined;
 const devRobinhoodRpc = import.meta.env.DEV ? import.meta.env.VITE_ROBINHOOD_RPC_URL : undefined;
+const devSepoliaRpc = import.meta.env.DEV ? import.meta.env.VITE_SEPOLIA_RPC_URL : undefined;
 
 /**
  * Custom RPC transports per chain.
@@ -99,7 +100,7 @@ export const transports: Record<number, Transport> = {
   [base.id]: http(devBaseRpc || "https://base-rpc.publicnode.com"),
   [berachain.id]: http(devBerachainRpc || "https://berachain-rpc.publicnode.com"),
   [robinhood.id]: http(devRobinhoodRpc || "https://rpc.mainnet.chain.robinhood.com"),
-  [sepolia.id]: http("https://ethereum-sepolia.publicnode.com"),
+  [sepolia.id]: http(devSepoliaRpc || "https://ethereum-sepolia.publicnode.com"),
   [baseSepolia.id]: http("https://base-sepolia-rpc.publicnode.com"),
 };
 
