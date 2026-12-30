@@ -5,6 +5,7 @@ import { vi } from "vitest";
 // crashes in jsdom. Stub it out — tests don't care about the animation.
 vi.mock("lottie-react", () => ({
   default: () => null,
+  useLottie: () => ({ View: null }),
 }));
 
 // jsdom doesn't implement matchMedia; provide a permissive stub so components
