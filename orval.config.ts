@@ -1,8 +1,9 @@
 import { defineConfig } from "orval";
-import { config } from "dotenv";
+import { existsSync } from "node:fs";
+import { loadEnvFile } from "node:process";
 import { DEFAULT_INDEXER_API } from "./src/lib/indexer/api-url";
 
-config();
+if (existsSync(".env")) loadEnvFile(".env");
 
 // The Olympus Units API spec has no public default. Without OLYMPUS_API_URL,
 // codegen skips this target and keeps the committed src/generated/olympusUnits.ts.

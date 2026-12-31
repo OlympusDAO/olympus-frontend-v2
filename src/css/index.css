@@ -4,6 +4,9 @@
 @import "./feature-tour.css";
 
 /* fonts */
+@import "@fontsource-variable/inter-tight/wght.css";
+@import "@fontsource-variable/inter-tight/wght-italic.css";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
 /*@import "../assets/fonts/neue-haas-grotesk-display-pro/index.css";*/
 
 @import "./variables.css";
@@ -30,7 +33,7 @@
 
   body {
     @apply text-primary-t;
-    font-family: "Inter Tight", sans-serif;
+    font-family: "Inter Tight Variable", sans-serif;
     font-synthesis: none;
     font-weight: 500;
     text-rendering: optimizeLegibility;
@@ -48,7 +51,7 @@
   /* Override RainbowKit font to match app */
   [data-rk] {
     /* biome-ignore lint: needed to override library styles */
-    font-family: "Inter Tight", sans-serif !important;
+    font-family: "Inter Tight Variable", sans-serif !important;
   }
 
   /* Hide elements depending on the current theme */
