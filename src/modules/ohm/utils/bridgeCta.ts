@@ -8,6 +8,8 @@ export type BridgeCta = {
   label: string;
   disabled: boolean;
   action: "connect" | "switch" | "confirm" | "none";
+  /** CCIP fee still needed in source-chain base units, excluding transaction gas. */
+  feeShortfall?: bigint;
 };
 
 export type BridgeCtaInput = {
@@ -54,7 +56,10 @@ export function getBridgeCta(input: BridgeCtaInput): BridgeCta {
   if (amountStatus === "exceeds-liquidity") return blocked("Exceeds Available Liquidity");
   if (amountStatus === "unverified") return blocked("Checking Bridge…");
   if (nativeFee !== undefined && nativeBalance !== undefined && nativeBalance < nativeFee) {
-    return blocked(`Insufficient ${source.nativeCurrencySymbol} for Fees`);
+    return {
+      ...blocked(`Insufficient ${source.nativeCurrencySymbol} for Fees`),
+      feeShortfall: nativeFee - nativeBalance,
+    };
   }
   if (nativeFee === undefined) return blocked("Estimating Fee…");
   if (input.isSafe) return { label: "Propose in Safe", disabled: false, action: "confirm" };
