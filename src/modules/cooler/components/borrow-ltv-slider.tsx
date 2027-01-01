@@ -15,13 +15,7 @@ export function BorrowLtvSlider({ ltvPercentage, onLtvChange, isRepayMode }: Ltv
         </p>
         <p className="text-sm font-semibold">{ltvPercentage.toFixed(0)}%</p>
       </div>
-      <Slider
-        value={[ltvPercentage]}
-        onValueChange={([value]) => onLtvChange(value)}
-        min={0}
-        max={100}
-        step={1}
-      />
+      <Slider value={ltvPercentage} onValueChange={onLtvChange} min={0} max={100} step={1} />
     </div>
   );
 }

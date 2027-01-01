@@ -1,0 +1,11 @@
+{
+  "name": "unused-wallet-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./index.js",
+    "./internal": "./index.js"
+  }
+}
