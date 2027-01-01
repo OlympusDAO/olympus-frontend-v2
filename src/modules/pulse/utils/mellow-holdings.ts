@@ -132,7 +132,7 @@ export async function fetchMellowVaultRates(
   fetcher: typeof fetch = fetch,
 ): Promise<MellowVaultRates> {
   try {
-    const response = await fetcher(MELLOW_API_URL);
+    const response = await fetcher(MELLOW_API_URL, { signal: AbortSignal.timeout(10000) });
     if (!response.ok) return {};
     const payload: unknown = await response.json();
     const rates: MellowVaultRates = {};

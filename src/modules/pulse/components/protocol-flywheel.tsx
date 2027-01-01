@@ -60,9 +60,9 @@ export function ProtocolFlywheel() {
     <Card className="p-5 flex flex-col">
       <p className="mb-1 text-sm font-semibold">Protocol Flywheel</p>
       {!revenue.coverageComplete && (
-        <p className="mb-3 text-xs text-secondary-t" role="status">
+        <output className="mb-3 text-xs text-secondary-t">
           Estimated yield excludes held Mellow vaults with unavailable or stale Mellow-reported APY.
-        </p>
+        </output>
       )}
       <RevenueFlowDiagram
         sources={flowSources}

@@ -1,7 +1,10 @@
 import { publicMetricQuery } from "@/lib/hooks/liveness/publicMetricQuery";
 import { useQuery } from "@tanstack/react-query";
 import { DEFILLAMA_YIELDS_URL, DEFILLAMA_POOLS, LP_POOL_MAP } from "@/lib/constants";
-import { fetchMellowVaultRates, type MellowVaultRates } from "@/modules/pulse/utils/mellow-holdings";
+import {
+  fetchMellowVaultRates,
+  type MellowVaultRates,
+} from "@/modules/pulse/utils/mellow-holdings";
 
 export interface ReserveYields {
   susdeApy: number;

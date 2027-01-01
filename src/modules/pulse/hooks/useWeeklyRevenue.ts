@@ -4,7 +4,10 @@ import { useCoolerMetrics } from "@/modules/pulse/hooks/useCoolerMetrics";
 import { useReserveBalances } from "@/modules/pulse/hooks/useReserveBalances";
 import { useCdStatistics } from "@/modules/pulse/hooks/useCdStatistics";
 import { COOLER_APR } from "@/lib/constants.ts";
-import { estimateWeeklyVaultRevenue, getMellowVaultHoldings } from "@/modules/pulse/utils/mellow-holdings";
+import {
+  estimateWeeklyVaultRevenue,
+  getMellowVaultHoldings,
+} from "@/modules/pulse/utils/mellow-holdings";
 
 export interface RevenueSource {
   name: string;
@@ -80,7 +83,8 @@ export function useWeeklyRevenue() {
       mellowSources.push({ name, weeklyAmount, color });
     }
 
-    const totalWeekly = susdeWeekly + susdsWeekly + coolerWeekly + cdBorrowWeekly + lpFeesWeekly + mellowWeekly;
+    const totalWeekly =
+      susdeWeekly + susdsWeekly + coolerWeekly + cdBorrowWeekly + lpFeesWeekly + mellowWeekly;
 
     const sources: RevenueSource[] = [
       {

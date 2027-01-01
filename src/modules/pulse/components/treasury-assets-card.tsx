@@ -9,7 +9,10 @@ import { useCoolerMetrics } from "@/modules/pulse/hooks/useCoolerMetrics";
 import { TooltipInfo } from "@/components/ui/tooltip.tsx";
 import { ProtocolDataSource } from "@/modules/pulse/components/protocol-data-source.tsx";
 import { COOLER_APR } from "@/lib/constants";
-import { getMellowVaultHoldings, type MellowVaultRate } from "@/modules/pulse/utils/mellow-holdings";
+import {
+  getMellowVaultHoldings,
+  type MellowVaultRate,
+} from "@/modules/pulse/utils/mellow-holdings";
 
 const PERCENT_FORMAT = {
   style: "decimal",
@@ -115,7 +118,7 @@ export function TreasuryAssetsCard() {
     rate
       ? {
           apy: rate.apy,
-          details: `${rate.source}; ${rate.methodology.replaceAll("_", " ")}; observed ${new Date(rate.observedAt * 1000).toISOString()}`,
+          details: `${rate.source}; reported APY (14-day window); observed ${new Date(rate.observedAt * 1000).toISOString()}`,
         }
       : null;
   const mellowApys = {
