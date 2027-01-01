@@ -25,3 +25,78 @@ describe("isMusdepHolding", () => {
     }
   });
 });
+
+import {
+  estimateWeeklyVaultRevenue,
+  fetchMellowVaultRates,
+  getMellowVaultHoldings,
+  getMellowVaultId,
+  getMellowVaultRate,
+  MELLOW_VAULTS,
+} from "@/modules/pulse/utils/mellow-holdings";
+
+const sample = (id: "musdep" | "rusdg", apy = 5, updatedAt = 1_800_000_000) => {
+  const vault = MELLOW_VAULTS.find((item) => item.id === id)!;
+  return {
+    type: "core-vault",
+    chain_id: vault.chainId,
+    address: vault.address,
+    apr_breakdown: [
+      {
+        id: "core-vault",
+        type: "yield",
+        apy_timeweighted_14d: apy,
+        apy_sma_7d: 99,
+        updated_at: updatedAt,
+        time_range: 1_209_600,
+      },
+    ],
+  };
+};
+
+describe("Mellow vault identification and rates", () => {
+  it("matches only the right network and vault share identity", () => {
+    expect(getMellowVaultId("Mellow USDe+ (MUSDep)", "Ethereum")).toBe("musdep");
+    expect(getMellowVaultId("rUSDG", "Robinhood")).toBe("rusdg");
+    expect(getMellowVaultId("rUSDG", "Ethereum")).toBeUndefined();
+    expect(getMellowVaultId("unrelated rUSDG token", "Robinhood")).toBeUndefined();
+    expect(getMellowVaultId("USDe", "Ethereum")).toBeUndefined();
+  });
+
+  it("accepts only the verified chain, address, 14-day time-weighted report and fresh timestamp", () => {
+    const now = 1_800_000_000;
+    const valid = sample("musdep", 7.25, now - 300);
+    expect(getMellowVaultRate([valid], "musdep", now)?.apy).toBe(7.25);
+    expect(getMellowVaultRate([{ ...valid, address: MELLOW_VAULTS[1].address }], "musdep", now)).toBeUndefined();
+    expect(getMellowVaultRate([{ ...valid, chain_id: 4663 }], "musdep", now)).toBeUndefined();
+    expect(getMellowVaultRate([{ ...valid, apr_breakdown: [{ ...valid.apr_breakdown[0], time_range: 604800 }] }], "musdep", now)).toBeUndefined();
+    expect(getMellowVaultRate([{ ...valid, apr_breakdown: [{ ...valid.apr_breakdown[0], apy_timeweighted_14d: null }] }], "musdep", now)).toBeUndefined();
+    expect(getMellowVaultRate([sample("musdep", 0, now)], "musdep", now)?.apy).toBe(0);
+    expect(getMellowVaultRate([sample("musdep", 5, now - 86401)], "musdep", now)).toBeUndefined();
+  });
+
+  it("handles each vault independently and tolerates a failed API request", async () => {
+    const now = Date.now() / 1000;
+    const payload = [sample("rusdg", 4, now)];
+    const rates = await fetchMellowVaultRates(async () => ({ ok: true, json: async () => payload }) as Response);
+    expect(rates.rusdg?.apy).toBe(4);
+    expect(rates.musdep).toBeUndefined();
+    const failed = await fetchMellowVaultRates(async () => { throw new Error("offline"); });
+    expect(failed).toEqual({});
+  });
+
+  it("aggregates named shares and redemption labels without absorbing same-symbol tokens", () => {
+    expect(getMellowVaultHoldings([
+      { token: "Mellow USDe+ (MUSDep)", blockchain: "Ethereum", value: 400 },
+      { token: "MUSDep - Pending redemption", blockchain: "Ethereum", value: 40 },
+      { token: "rUSDG", blockchain: "Robinhood", value: 600 },
+      { token: "rUSDG", blockchain: "Ethereum", value: 9999 },
+      { token: "USDe", blockchain: "Ethereum", value: 800 },
+    ])).toEqual({ musdep: 440, rusdg: 600 });
+  });
+
+  it("uses the current weekly estimate convention", () => {
+    expect(estimateWeeklyVaultRevenue(1_040_000, 5)).toBe(1_000);
+    expect(estimateWeeklyVaultRevenue(1_040_000, 4)).toBe(800);
+  });
+});

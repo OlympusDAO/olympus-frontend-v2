@@ -48,7 +48,7 @@ const marbleBg = {
 };
 
 export function ProtocolTreasuryRevenue() {
-  const { displayValue, weeklyTotal, isLoading } = useRevenueCounter();
+  const { displayValue, weeklyTotal, coverageComplete, isLoading } = useRevenueCounter();
   const { resolvedTheme } = useTheme();
   const breakpoint = useBreakpoint();
 
@@ -102,7 +102,7 @@ export function ProtocolTreasuryRevenue() {
           className="text-[32px]/[40px] font-semibold [--number-flow-char-height:1.25em]"
         />
         <p className="text-xs font-normal text-secondary-t mt-0.5">
-          Estimated yield since {weekStartLabel}
+          Estimated yield since {weekStartLabel}{!coverageComplete ? " · incomplete rate coverage" : ""}
         </p>
       </div>
       <div className="flex items-center gap-3 max-md:grid max-md:grid-cols-2 max-md:w-full">

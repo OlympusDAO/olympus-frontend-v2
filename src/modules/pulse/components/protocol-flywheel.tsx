@@ -58,7 +58,12 @@ export function ProtocolFlywheel() {
 
   return (
     <Card className="p-5 flex flex-col">
-      <p className="mb-4 text-sm font-semibold">Protocol Flywheel</p>
+      <p className="mb-1 text-sm font-semibold">Protocol Flywheel</p>
+      {!revenue.coverageComplete && (
+        <p className="mb-3 text-xs text-secondary-t" role="status">
+          Estimated yield excludes held Mellow vaults with unavailable or stale APY reports.
+        </p>
+      )}
       <RevenueFlowDiagram
         sources={flowSources}
         totalRevenue={revenue.totalWeekly}

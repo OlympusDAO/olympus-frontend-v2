@@ -14,6 +14,7 @@ export interface ReserveHolding {
   token: string;
   blockchain: string;
   category: string;
+  address?: string;
   balance: number;
   value: number;
   isLiquid: boolean;
@@ -70,6 +71,7 @@ export function useReserveBalances() {
             token,
             blockchain: rec.blockchain,
             category: rec.category,
+            address: (rec as typeof rec & { address?: string }).address,
             balance,
             value,
             isLiquid: rec.isLiquid,
