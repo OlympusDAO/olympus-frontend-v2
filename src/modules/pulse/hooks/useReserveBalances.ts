@@ -58,7 +58,8 @@ export function useReserveBalances() {
         const valueExcludingOhm = parseEnvioNumber(rec.valueExcludingOhm);
         const backingContribution = rec.isLiquid ? valueExcludingOhm : 0;
         const token = getDisplayTokenName(rec.token);
-        const holdingKey = `${token}|${rec.blockchain}|${rec.category}`;
+        const address = (rec as typeof rec & { tokenAddress?: string }).tokenAddress;
+        const holdingKey = `${token}|${rec.blockchain}|${rec.category}|${address?.toLowerCase() ?? ""}`;
         const existingHolding = holdingAgg.get(holdingKey);
 
         if (existingHolding) {
@@ -71,7 +72,7 @@ export function useReserveBalances() {
             token,
             blockchain: rec.blockchain,
             category: rec.category,
-            address: (rec as typeof rec & { address?: string }).address,
+            address,
             balance,
             value,
             isLiquid: rec.isLiquid,

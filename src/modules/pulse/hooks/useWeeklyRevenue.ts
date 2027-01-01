@@ -68,8 +68,8 @@ export function useWeeklyRevenue() {
     let mellowWeekly = 0;
     let coverageComplete = true;
     for (const [id, name, color] of [
-      ["musdep", "MUSDep Yield", "var(--teal)"],
-      ["rusdg", "rUSDG Yield", "var(--cyan)"],
+      ["musdep", "MUSDep Yield", "#2ba58f"],
+      ["rusdg", "rUSDG Yield", "#50aaff"],
     ] as const) {
       const value = mellowHoldings[id];
       if (value <= 0) continue;

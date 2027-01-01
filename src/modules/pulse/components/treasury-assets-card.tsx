@@ -59,9 +59,9 @@ function buildSlices(
       apyDetails: mellowApys.musdep?.details,
     },
     {
-      name: "Mellow USDG Yield Vault (rUSDG)",
+      name: "rUSDG",
       value: mellowHoldings.rusdg,
-      color: "rgba(137, 121, 255, 1)",
+      color: "#50aaff",
       apy: mellowApys.rusdg?.apy ?? null,
       apyDetails: mellowApys.rusdg?.details,
     },
@@ -182,7 +182,7 @@ export function TreasuryAssetsCard() {
 
       <Separator />
 
-      <div className="flex flex-1 items-center gap-4">
+      <div className="flex flex-1 flex-col sm:flex-row items-center gap-4">
         <div className="shrink-0">
           <PieChart width={120} height={120}>
             <Pie
@@ -261,7 +261,7 @@ export function TreasuryAssetsCard() {
       </div>
 
       <ProtocolDataSource
-        sources={["Treasury API", "DeFiLlama", "Cooler Subgraph"]}
+        sources={["Treasury API", "DeFiLlama", "Cooler Subgraph", "Mellow"]}
         className="pt-0"
       />
     </Card>

@@ -74,7 +74,7 @@ export function ProtocolFlywheel() {
         deflationRate={supplyReduction.toFixed(2)}
       />
       <ProtocolDataSource
-        sources={["YRF Subgraph", "Bond Subgraph", "Treasury API", "DefiLlama"]}
+        sources={["YRF Subgraph", "Bond Subgraph", "Treasury API", "DefiLlama", "Mellow"]}
       />
     </Card>
   );
