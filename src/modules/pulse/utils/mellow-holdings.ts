@@ -4,6 +4,7 @@ export interface MellowVaultDefinition {
   symbol: string;
   chainId: number;
   address: string;
+  shareTokenAddress: string;
   indexerBlockchain: string;
   shareTokenLabels: readonly string[];
   redemptionLabels: readonly string[];
@@ -16,6 +17,7 @@ export const MELLOW_VAULTS: readonly MellowVaultDefinition[] = [
     symbol: "MUSDep",
     chainId: 1,
     address: "0xbedb021e7FCb96e6EBD5db436aC2e5d69D3BDB0C",
+    shareTokenAddress: "0x31430a47071859cb1a9721166a41ec7588eae7f6",
     indexerBlockchain: "Ethereum",
     shareTokenLabels: ["mellow usde+ (musdep)"],
     redemptionLabels: [
@@ -30,6 +32,7 @@ export const MELLOW_VAULTS: readonly MellowVaultDefinition[] = [
     symbol: "rUSDG",
     chainId: 4663,
     address: "0xCe939C136cFfd80747e61f45F17EFdcd4D4abD3B",
+    shareTokenAddress: "0xf04c58853d54f2445989108c29087f1a61c034cb",
     indexerBlockchain: "Robinhood",
     shareTokenLabels: ["rusdg", "usdg yield vault (rusdg)", "mellow usdg yield vault (rusdg)"],
     redemptionLabels: [
@@ -47,7 +50,7 @@ export interface MellowVaultRate {
   apy: number;
   observedAt: number;
   windowSeconds: number;
-  methodology: "apy_timeweighted_14d";
+  methodology: "mellow_reported_apy";
   source: "Mellow Finance";
 }
 
@@ -60,7 +63,7 @@ export function normalizeHoldingLabel(token: string): string {
   return token.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-/** Match a Mellow share holding or its redemption stages; never match by symbol alone. */
+/** Match only Treasury share holdings; redemption claims are not earning vault shares. */
 export function getMellowVaultId(
   token: string,
   blockchain?: string,
@@ -68,9 +71,10 @@ export function getMellowVaultId(
 ): MellowVaultId | undefined {
   const normalized = normalizeHoldingLabel(token);
   return MELLOW_VAULTS.find((vault) => {
-    if (blockchain && vault.indexerBlockchain.toLowerCase() !== blockchain.toLowerCase()) return false;
-    if (address) return address.toLowerCase() === vault.address.toLowerCase();
-    return vault.shareTokenLabels.includes(normalized) || vault.redemptionLabels.includes(normalized);
+    if (blockchain && vault.indexerBlockchain.toLowerCase() !== blockchain.toLowerCase())
+      return false;
+    if (address) return address.toLowerCase() === vault.shareTokenAddress.toLowerCase();
+    return vault.shareTokenLabels.includes(normalized);
   })?.id;
 }
 
@@ -96,29 +100,30 @@ export function getMellowVaultRate(
         apr_breakdown?: Array<{
           id?: string;
           type?: string;
-          apy_timeweighted_14d?: number | null;
+          apy?: number | null;
           updated_at?: number;
           time_range?: number;
         }>;
       }
     | undefined;
-  const breakdown = record?.apr_breakdown?.find((item) => item.id === "core-vault" && item.type === "yield");
+  const breakdown = record?.apr_breakdown?.find(
+    (item) => item.id === "core-vault" && item.type === "yield",
+  );
   if (
     !breakdown ||
-    breakdown.time_range !== 1_209_600 ||
     !Number.isFinite(breakdown.updated_at) ||
-    !Number.isFinite(breakdown.apy_timeweighted_14d) ||
-    (breakdown.apy_timeweighted_14d ?? -1) < 0 ||
+    !Number.isFinite(breakdown.apy) ||
+    (breakdown.apy ?? -1) < 0 ||
     (breakdown.updated_at as number) > nowSeconds ||
     nowSeconds - (breakdown.updated_at as number) > FRESHNESS_SECONDS
   ) {
     return undefined;
   }
   return {
-    apy: breakdown.apy_timeweighted_14d as number,
+    apy: breakdown.apy as number,
     observedAt: breakdown.updated_at as number,
-    windowSeconds: breakdown.time_range,
-    methodology: "apy_timeweighted_14d",
+    windowSeconds: breakdown.time_range ?? 0,
+    methodology: "mellow_reported_apy",
     source: "Mellow Finance",
   };
 }
@@ -142,11 +147,11 @@ export async function fetchMellowVaultRates(
 }
 
 export function getMellowVaultHoldings(
-  holdings: Array<{ token: string; blockchain: string; value: number }>,
+  holdings: Array<{ token: string; blockchain: string; value: number; address?: string }>,
 ): MellowVaultHoldings {
   const result: MellowVaultHoldings = { musdep: 0, rusdg: 0 };
   for (const holding of holdings) {
-    const vaultId = getMellowVaultId(holding.token, holding.blockchain);
+    const vaultId = getMellowVaultId(holding.token, holding.blockchain, holding.address);
     if (vaultId) result[vaultId] += holding.value;
   }
   return result;
