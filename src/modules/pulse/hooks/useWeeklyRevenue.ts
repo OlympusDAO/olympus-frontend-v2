@@ -4,6 +4,10 @@ import { useCoolerMetrics } from "@/modules/pulse/hooks/useCoolerMetrics";
 import { useReserveBalances } from "@/modules/pulse/hooks/useReserveBalances";
 import { useCdStatistics } from "@/modules/pulse/hooks/useCdStatistics";
 import { COOLER_APR } from "@/lib/constants.ts";
+import {
+  estimateWeeklyVaultRevenue,
+  getMellowVaultHoldings,
+} from "@/modules/pulse/utils/mellow-holdings";
 
 export interface RevenueSource {
   name: string;
@@ -23,6 +27,7 @@ export interface WeeklyRevenue {
   dailyRate: number;
   sources: RevenueSource[];
   lpBreakdown: LpBreakdownItem[];
+  coverageComplete: boolean;
 }
 
 export function useWeeklyRevenue() {
@@ -58,7 +63,28 @@ export function useWeeklyRevenue() {
       lpBreakdown.sort((a, b) => b.weeklyAmount - a.weeklyAmount);
     }
 
-    const totalWeekly = susdeWeekly + susdsWeekly + coolerWeekly + cdBorrowWeekly + lpFeesWeekly;
+    const mellowHoldings = getMellowVaultHoldings(reserves.holdings);
+    const mellowSources: RevenueSource[] = [];
+    let mellowWeekly = 0;
+    let coverageComplete = true;
+    for (const [id, name, color] of [
+      ["musdep", "MUSDep Yield", "#2ba58f"],
+      ["rusdg", "rUSDG Yield", "#50aaff"],
+    ] as const) {
+      const value = mellowHoldings[id];
+      if (value <= 0) continue;
+      const rate = yields.mellowVaultRates?.[id];
+      if (!rate) {
+        coverageComplete = false;
+        continue;
+      }
+      const weeklyAmount = estimateWeeklyVaultRevenue(value, rate.apy);
+      mellowWeekly += weeklyAmount;
+      mellowSources.push({ name, weeklyAmount, color });
+    }
+
+    const totalWeekly =
+      susdeWeekly + susdsWeekly + coolerWeekly + cdBorrowWeekly + lpFeesWeekly + mellowWeekly;
 
     const sources: RevenueSource[] = [
       {
@@ -86,6 +112,7 @@ export function useWeeklyRevenue() {
         weeklyAmount: lpFeesWeekly,
         color: "var(--yellow)",
       },
+      ...mellowSources,
     ].sort((a, b) => b.weeklyAmount - a.weeklyAmount);
 
     return {
@@ -93,6 +120,7 @@ export function useWeeklyRevenue() {
       dailyRate: totalWeekly / 7,
       sources,
       lpBreakdown,
+      coverageComplete,
     };
   }, [yields, cooler, reserves, cd]);
 }

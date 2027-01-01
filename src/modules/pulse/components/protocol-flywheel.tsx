@@ -58,7 +58,12 @@ export function ProtocolFlywheel() {
 
   return (
     <Card className="p-5 flex flex-col">
-      <p className="mb-4 text-sm font-semibold">Protocol Flywheel</p>
+      <p className="mb-1 text-sm font-semibold">Protocol Flywheel</p>
+      {!revenue.coverageComplete && (
+        <output className="mb-3 text-xs text-secondary-t">
+          Estimated yield excludes held Mellow vaults with unavailable or stale Mellow-reported APY.
+        </output>
+      )}
       <RevenueFlowDiagram
         sources={flowSources}
         totalRevenue={revenue.totalWeekly}
@@ -69,7 +74,7 @@ export function ProtocolFlywheel() {
         deflationRate={supplyReduction.toFixed(2)}
       />
       <ProtocolDataSource
-        sources={["YRF Subgraph", "Bond Subgraph", "Treasury API", "DefiLlama"]}
+        sources={["YRF Subgraph", "Bond Subgraph", "Treasury API", "DefiLlama", "Mellow"]}
       />
     </Card>
   );

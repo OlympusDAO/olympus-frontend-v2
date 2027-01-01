@@ -66,6 +66,7 @@ export function useRevenueCounter(controlled?: {
     dailyRate: revenue?.dailyRate ?? 0,
     sources: revenue?.sources ?? [],
     lpBreakdown: revenue?.lpBreakdown ?? [],
+    coverageComplete: revenue?.coverageComplete ?? true,
     isLoading: !revenue,
   };
 }
